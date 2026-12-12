@@ -5,6 +5,7 @@ import backend.Highscore;
 import backend.Song;
 
 import flixel.util.FlxStringUtil;
+import flixel.util.FlxSpriteUtil;
 
 import states.StoryMenuState;
 import states.FreeplayState;
@@ -12,48 +13,53 @@ import options.OptionsState;
 
 class PauseSubState extends MusicBeatSubstate
 {
-	var grpMenuShit:FlxTypedGroup<Alphabet>;
-
 	var menuItems:Array<String> = [];
-	var menuItemsOG:Array<String> = ['Resume', 'Restart Song', 'Change Difficulty', 'Options', 'Exit to menu'];
-	var difficultyChoices = [];
 	var curSelected:Int = 0;
 
 	var pauseMusic:FlxSound;
-	var practiceText:FlxText;
-	var skipTimeText:FlxText;
-	var skipTimeTracker:Alphabet;
-	var curTime:Float = Math.max(0, Conductor.songPosition);
-
 	var missingTextBG:FlxSprite;
 	var missingText:FlxText;
 
 	public static var songName:String = null;
 
+	// Visual UI elements
+	var bgOverlay:FlxSprite;
+	var leftPanel:FlxSprite;
+	var accentLine:FlxSprite;
+	var titleTxt:FlxText;
+	var songTxt:FlxText;
+
+	var optBgs:Array<FlxSprite> = [];
+	var optGlows:Array<FlxSprite> = [];
+	var optTexts:Array<FlxText> = [];
+	var optBaseX:Float = 46;
+
+	var statCardBg:FlxSprite;
+	var statCardGlow:FlxSprite;
+	var statHeader:FlxText;
+	var statLine1:FlxText;
+	var statLine2:FlxText;
+
+	var orbitOuter:FlxSprite;
+	var orbitInner:FlxSprite;
+	var charBF:FlxSprite;
+	var charDad:FlxSprite;
+	var previewDad:Bool = false;
+
+	var bfColor:FlxColor = 0xFF00E5FF;
+	var dadColor:FlxColor = 0xFFFF4D8D;
+	var themeColor:FlxColor = 0xFF00E5FF;
+
+	var animTimer:Float = 0;
+	var introT:Float = 0;
+	var cantUnpause:Float = 0.12;
+	var charBaseY:Float = 290;
+
 	override function create()
 	{
-		if(Difficulty.list.length < 2) menuItemsOG.remove('Change Difficulty'); //No need to change difficulty if there is only one!
-		if(PlayState.chartingMode)
-		{
-			menuItemsOG.insert(2, 'Leave Charting Mode');
-			var num:Int = 0;
-			if(!PlayState.instance.startingSong)
-			{
-				num = 1;
-				menuItemsOG.insert(3, 'Skip Time');
-			}
-			menuItemsOG.insert(3 + num, 'End Song');
-			menuItemsOG.insert(4 + num, 'Toggle Practice Mode');
-			menuItemsOG.insert(5 + num, 'Toggle Botplay');
-		} else if(PlayState.instance.practiceMode && !PlayState.instance.startingSong)
-			menuItemsOG.insert(3, 'Skip Time');
-		menuItems = menuItemsOG;
-
-		for (i in 0...Difficulty.list.length) {
-			var diff:String = Difficulty.getString(i);
-			difficultyChoices.push(diff);
-		}
-		difficultyChoices.push('BACK');
+		menuItems = ['RESUME', 'RESTART', 'SKIP +15s', 'BOTPLAY', 'PRACTICE', 'OPTIONS', 'EXIT TO MENU'];
+		if (PlayState.chartingMode)
+			menuItems.insert(3, 'END SONG');
 
 		pauseMusic = new FlxSound();
 		try
@@ -64,72 +70,137 @@ class PauseSubState extends MusicBeatSubstate
 		catch(e:Dynamic) {}
 		pauseMusic.volume = 0;
 		pauseMusic.play(false, FlxG.random.int(0, Std.int(pauseMusic.length / 2)));
-
 		FlxG.sound.list.add(pauseMusic);
 
-		var bg:FlxSprite = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
-		bg.scale.set(FlxG.width, FlxG.height);
-		bg.updateHitbox();
-		bg.alpha = 0;
-		bg.scrollFactor.set();
-		add(bg);
+		FlxG.mouse.visible = true;
 
-		var levelInfo:FlxText = new FlxText(20, 15, 0, PlayState.SONG.song, 32);
-		levelInfo.scrollFactor.set();
-		levelInfo.setFormat(Paths.font("vcr.ttf"), 32);
-		levelInfo.updateHitbox();
-		add(levelInfo);
+		// Extract BF & Dad health colors safely
+		bfColor = getCharColor(PlayState.instance.boyfriend, 0xFF00E5FF);
+		dadColor = getCharColor(PlayState.instance.dad, 0xFFFF4D8D);
+		themeColor = bfColor;
 
-		var levelDifficulty:FlxText = new FlxText(20, 15 + 32, 0, Difficulty.getString().toUpperCase(), 32);
-		levelDifficulty.scrollFactor.set();
-		levelDifficulty.setFormat(Paths.font('vcr.ttf'), 32);
-		levelDifficulty.updateHitbox();
-		add(levelDifficulty);
+		bgOverlay = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF050812);
+		bgOverlay.alpha = 0;
+		bgOverlay.scrollFactor.set();
+		add(bgOverlay);
 
-		var blueballedTxt:FlxText = new FlxText(20, 15 + 64, 0, Language.getPhrase("blueballed", "Blueballed: {1}", [PlayState.deathCounter]), 32);
-		blueballedTxt.scrollFactor.set();
-		blueballedTxt.setFormat(Paths.font('vcr.ttf'), 32);
-		blueballedTxt.updateHitbox();
-		add(blueballedTxt);
+		leftPanel = new FlxSprite(18, 18).makeGraphic(470, FlxG.height - 36, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(leftPanel, 0, 0, 470, FlxG.height - 36, 30, 30, 0xFF0B1020, {thickness: 2, color: 0xFF283457});
+		leftPanel.alpha = 0.92;
+		leftPanel.scrollFactor.set();
+		add(leftPanel);
 
-		practiceText = new FlxText(20, 15 + 101, 0, Language.getPhrase("Practice Mode").toUpperCase(), 32);
-		practiceText.scrollFactor.set();
-		practiceText.setFormat(Paths.font('vcr.ttf'), 32);
-		practiceText.x = FlxG.width - (practiceText.width + 20);
-		practiceText.updateHitbox();
-		practiceText.visible = PlayState.instance.practiceMode;
-		add(practiceText);
+		accentLine = new FlxSprite(18, 60).makeGraphic(6, FlxG.height - 120, themeColor);
+		accentLine.scrollFactor.set();
+		add(accentLine);
 
-		var chartingText:FlxText = new FlxText(20, 15 + 101, 0, Language.getPhrase("Charting Mode").toUpperCase(), 32);
-		chartingText.scrollFactor.set();
-		chartingText.setFormat(Paths.font('vcr.ttf'), 32);
-		chartingText.x = FlxG.width - (chartingText.width + 20);
-		chartingText.y = FlxG.height - (chartingText.height + 20);
-		chartingText.updateHitbox();
-		chartingText.visible = PlayState.chartingMode;
-		add(chartingText);
+		titleTxt = new FlxText(48, 38, 410, "PAUSED", 38);
+		titleTxt.setFormat(Paths.font("vcr.ttf"), 38, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		titleTxt.scrollFactor.set();
+		add(titleTxt);
 
-		blueballedTxt.alpha = 0;
-		levelDifficulty.alpha = 0;
-		levelInfo.alpha = 0;
+		var songLabel:String = PlayState.SONG.song.toUpperCase() + "  [" + Difficulty.getString().toUpperCase() + "]";
+		songTxt = new FlxText(50, 86, 410, songLabel, 15);
+		songTxt.setFormat(Paths.font("vcr.ttf"), 15, themeColor, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		songTxt.scrollFactor.set();
+		add(songTxt);
 
-		levelInfo.x = FlxG.width - (levelInfo.width + 20);
-		levelDifficulty.x = FlxG.width - (levelDifficulty.width + 20);
-		blueballedTxt.x = FlxG.width - (blueballedTxt.width + 20);
+		// Build rounded menu option pills
+		var startY:Float = 136;
+		var spacing:Float = (menuItems.length > 7) ? 62 : 70;
+		for (i in 0...menuItems.length)
+		{
+			var oy:Float = startY + (i * spacing);
 
-		FlxTween.tween(bg, {alpha: 0.6}, 0.4, {ease: FlxEase.quartInOut});
-		FlxTween.tween(levelInfo, {alpha: 1, y: 20}, 0.4, {ease: FlxEase.quartInOut, startDelay: 0.3});
-		FlxTween.tween(levelDifficulty, {alpha: 1, y: levelDifficulty.y + 5}, 0.4, {ease: FlxEase.quartInOut, startDelay: 0.5});
-		FlxTween.tween(blueballedTxt, {alpha: 1, y: blueballedTxt.y + 5}, 0.4, {ease: FlxEase.quartInOut, startDelay: 0.7});
+			var glow:FlxSprite = new FlxSprite(optBaseX - 3, oy - 3).makeGraphic(406, 56, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawRoundRect(glow, 0, 0, 406, 56, 24, 24, themeColor);
+			glow.alpha = 0;
+			glow.scrollFactor.set();
+			add(glow);
+			optGlows.push(glow);
 
-		grpMenuShit = new FlxTypedGroup<Alphabet>();
-		add(grpMenuShit);
+			var bg:FlxSprite = new FlxSprite(optBaseX, oy).makeGraphic(400, 50, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawRoundRect(bg, 0, 0, 400, 50, 22, 22, 0xFF121830, {thickness: 2, color: 0xFF283457});
+			bg.alpha = 0.85;
+			bg.scrollFactor.set();
+			add(bg);
+			optBgs.push(bg);
 
-		missingTextBG = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
-		missingTextBG.scale.set(FlxG.width, FlxG.height);
-		missingTextBG.updateHitbox();
+			var txt:FlxText = new FlxText(optBaseX + 20, oy + 12, 360, getOptionLabel(menuItems[i]), 22);
+			txt.setFormat(Paths.font("vcr.ttf"), 22, 0xFFD4DFF7, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			txt.scrollFactor.set();
+			add(txt);
+			optTexts.push(txt);
+		}
+
+		// Right-side Live Stats Card
+		var cardX:Float = 540;
+		var cardY:Float = 34;
+		var cardW:Int = 690;
+		var cardH:Int = 152;
+
+		statCardGlow = new FlxSprite(cardX - 3, cardY - 3).makeGraphic(cardW + 6, cardH + 6, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(statCardGlow, 0, 0, cardW + 6, cardH + 6, 28, 28, themeColor);
+		statCardGlow.alpha = 0.25;
+		statCardGlow.scrollFactor.set();
+		add(statCardGlow);
+
+		statCardBg = new FlxSprite(cardX, cardY).makeGraphic(cardW, cardH, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(statCardBg, 0, 0, cardW, cardH, 26, 26, 0xFF0B1020, {thickness: 2, color: 0xFF283457});
+		statCardBg.alpha = 0.90;
+		statCardBg.scrollFactor.set();
+		add(statCardBg);
+
+		statHeader = new FlxText(cardX + 28, cardY + 18, cardW - 56, "LIVE STATS   •   [TAB] PREVIEW OPPONENT", 15);
+		statHeader.setFormat(Paths.font("vcr.ttf"), 15, themeColor, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		statHeader.scrollFactor.set();
+		add(statHeader);
+
+		var accVal:Float = Math.round(PlayState.instance.ratingPercent * 1000) / 10;
+		var hpVal:Int = Std.int(Math.max(0, Math.min(100, (PlayState.instance.health / 2) * 100)));
+
+		statLine1 = new FlxText(cardX + 28, cardY + 52, cardW - 56,
+			"SCORE: " + PlayState.instance.songScore + "     |     ACCURACY: " + accVal + "%", 22);
+		statLine1.setFormat(Paths.font("vcr.ttf"), 22, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		statLine1.scrollFactor.set();
+		add(statLine1);
+
+		statLine2 = new FlxText(cardX + 28, cardY + 94, cardW - 56,
+			"MISSES: " + PlayState.instance.songMisses + "     |     HEALTH: " + hpVal + "%     |     DEATHS: " + PlayState.deathCounter, 18);
+		statLine2.setFormat(Paths.font("vcr.ttf"), 18, 0xFFB8C4E0, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		statLine2.scrollFactor.set();
+		add(statLine2);
+
+		// Orbital Rings & Character Preview on Right
+		var centerX:Float = 885;
+		var centerY:Float = 435;
+
+		orbitOuter = new FlxSprite(centerX - 180, centerY - 180).makeGraphic(360, 360, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(orbitOuter, 180, 180, 168, FlxColor.TRANSPARENT, {thickness: 3, color: 0xFFFFFFFF});
+		FlxSpriteUtil.drawCircle(orbitOuter, 180, 12, 8, 0xFFFFFFFF);
+		orbitOuter.alpha = 0.45;
+		orbitOuter.scrollFactor.set();
+		add(orbitOuter);
+
+		orbitInner = new FlxSprite(centerX - 130, centerY - 130).makeGraphic(260, 260, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(orbitInner, 130, 130, 120, FlxColor.TRANSPARENT, {thickness: 2, color: 0xFFFFFFFF});
+		orbitInner.alpha = 0.35;
+		orbitInner.scrollFactor.set();
+		add(orbitInner);
+
+		charBF = createCharPreview(PlayState.instance.boyfriend, 740, charBaseY);
+		charDad = createCharPreview(PlayState.instance.dad, 740, charBaseY - 15);
+		if (charDad != null) charDad.alpha = 0;
+
+		var hintTxt:FlxText = new FlxText(540, FlxG.height - 36, 690, "[UP/DOWN] Select   [ENTER / CLICK] Confirm   [TAB] Switch Preview   [ESC] Resume", 14);
+		hintTxt.setFormat(Paths.font("vcr.ttf"), 14, 0xFF8C99BD, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		hintTxt.scrollFactor.set();
+		add(hintTxt);
+
+		missingTextBG = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
 		missingTextBG.alpha = 0.6;
 		missingTextBG.visible = false;
+		missingTextBG.scrollFactor.set();
 		add(missingTextBG);
 		
 		missingText = new FlxText(50, 0, FlxG.width - 100, '', 24);
@@ -138,12 +209,91 @@ class PauseSubState extends MusicBeatSubstate
 		missingText.visible = false;
 		add(missingText);
 
-		regenMenu();
 		cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
+		refreshTheme();
+		changeSelection();
 
 		super.create();
 	}
-	
+
+	function getCharColor(char:Dynamic, fallback:FlxColor):FlxColor
+	{
+		try
+		{
+			if (char != null && char.healthColorArray != null && char.healthColorArray.length >= 3)
+				return FlxColor.fromRGB(char.healthColorArray[0], char.healthColorArray[1], char.healthColorArray[2]);
+		}
+		catch(e:Dynamic) {}
+		return fallback;
+	}
+
+	function createCharPreview(char:Dynamic, x:Float, y:Float):FlxSprite
+	{
+		try
+		{
+			if (char == null || char.imageFile == null) return null;
+			var spr:FlxSprite = new FlxSprite(x, y);
+			spr.frames = Paths.getSparrowAtlas(char.imageFile);
+			if (spr.frames == null) return null;
+
+			var idlePrefix:String = null;
+			var idleFps:Int = 24;
+			var anims:Array<Dynamic> = char.animationsArray;
+			if (anims != null)
+			{
+				for (a in anims)
+				{
+					if (a.anim == 'idle' || a.anim == 'danceLeft')
+					{
+						idlePrefix = a.name;
+						idleFps = (a.fps != null) ? a.fps : 24;
+						break;
+					}
+				}
+			}
+			if (idlePrefix != null)
+			{
+				spr.animation.addByPrefix('idle', idlePrefix, idleFps, true);
+				spr.animation.play('idle');
+			}
+			spr.antialiasing = ClientPrefs.data.antialiasing;
+			spr.scale.set(0.76, 0.76);
+			spr.updateHitbox();
+			spr.scrollFactor.set();
+			add(spr);
+			return spr;
+		}
+		catch(e:Dynamic) {}
+		return null;
+	}
+
+	function getOptionLabel(id:String):String
+	{
+		switch(id)
+		{
+			case 'BOTPLAY': return 'BOTPLAY: ' + (PlayState.instance.cpuControlled ? 'ON' : 'OFF');
+			case 'PRACTICE': return 'PRACTICE: ' + (PlayState.instance.practiceMode ? 'ON' : 'OFF');
+			default: return id;
+		}
+	}
+
+	function refreshTheme()
+	{
+		themeColor = previewDad ? dadColor : bfColor;
+		accentLine.color = themeColor;
+		songTxt.color = themeColor;
+		statCardGlow.color = themeColor;
+		statHeader.color = themeColor;
+		orbitOuter.color = themeColor;
+		orbitInner.color = themeColor;
+
+		for (i in 0...optGlows.length)
+			optGlows[i].color = themeColor;
+
+		if (charBF != null) charBF.alpha = previewDad ? 0 : 1;
+		if (charDad != null) charDad.alpha = previewDad ? 1 : 0;
+	}
+
 	function getPauseSong()
 	{
 		var formattedSongName:String = (songName != null ? Paths.formatToSongPath(songName) : '');
@@ -153,18 +303,44 @@ class PauseSubState extends MusicBeatSubstate
 		return (formattedSongName != '') ? formattedSongName : formattedPauseMusic;
 	}
 
-	var holdTime:Float = 0;
-	var cantUnpause:Float = 0.1;
 	override function update(elapsed:Float)
 	{
 		cantUnpause -= elapsed;
+		animTimer += elapsed;
+
 		if (pauseMusic.volume < 0.5)
 			pauseMusic.volume += 0.01 * elapsed;
+
+		if (introT < 1.0)
+		{
+			introT = Math.min(1.0, introT + elapsed * 4.5);
+			bgOverlay.alpha = 0.72 * introT;
+		}
+
+		orbitOuter.angle += 18 * elapsed;
+		orbitInner.angle -= 26 * elapsed;
+		var bob:Float = Math.sin(animTimer * 2.5) * 6;
+		if (charBF != null) charBF.y = charBaseY + bob;
+		if (charDad != null) charDad.y = (charBaseY - 15) + bob;
+
+		var speed:Float = Math.min(1, elapsed * 14);
+		for (i in 0...optBgs.length)
+		{
+			var isSel:Bool = (i == curSelected);
+			var targetX:Float = isSel ? (optBaseX + 18) : optBaseX;
+			var nx:Float = FlxMath.lerp(optBgs[i].x, targetX, speed);
+			optBgs[i].x = nx;
+			optGlows[i].x = nx - 3;
+			optTexts[i].x = nx + 20;
+			optGlows[i].alpha = FlxMath.lerp(optGlows[i].alpha, isSel ? 0.45 : 0.0, speed);
+			optTexts[i].color = isSel ? themeColor : 0xFFD4DFF7;
+		}
 
 		super.update(elapsed);
 
 		if(controls.BACK)
 		{
+			FlxG.mouse.visible = false;
 			close();
 			return;
 		}
@@ -177,134 +353,76 @@ class PauseSubState extends MusicBeatSubstate
 			MusicBeatState.resetState();
 		}
 
-		updateSkipTextStuff();
-		if (controls.UI_UP_P)
+		if(FlxG.keys.justPressed.TAB)
 		{
-			changeSelection(-1);
-		}
-		if (controls.UI_DOWN_P)
-		{
-			changeSelection(1);
+			previewDad = !previewDad;
+			refreshTheme();
+			FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 		}
 
-		var daSelected:String = menuItems[curSelected];
-		switch (daSelected)
+		if (controls.UI_UP_P) changeSelection(-1);
+		if (controls.UI_DOWN_P) changeSelection(1);
+
+		// Mouse hover over options
+		if (FlxG.mouse.deltaScreenX != 0 || FlxG.mouse.deltaScreenY != 0)
 		{
-			case 'Skip Time':
-				if (controls.UI_LEFT_P)
-				{
-					FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
-					curTime -= 1000;
-					holdTime = 0;
-				}
-				if (controls.UI_RIGHT_P)
-				{
-					FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
-					curTime += 1000;
-					holdTime = 0;
-				}
-
-				if(controls.UI_LEFT || controls.UI_RIGHT)
-				{
-					holdTime += elapsed;
-					if(holdTime > 0.5)
-					{
-						curTime += 45000 * elapsed * (controls.UI_LEFT ? -1 : 1);
-					}
-
-					if(curTime >= FlxG.sound.music.length) curTime -= FlxG.sound.music.length;
-					else if(curTime < 0) curTime += FlxG.sound.music.length;
-					updateSkipTimeText();
-				}
-		}
-
-		if (controls.ACCEPT && (cantUnpause <= 0 || !controls.controllerMode))
-		{
-			if (menuItems == difficultyChoices)
+			for (i in 0...optBgs.length)
 			{
-				var songLowercase:String = Paths.formatToSongPath(PlayState.SONG.song);
-				var poop:String = Highscore.formatSong(songLowercase, curSelected);
-				try
+				if (FlxG.mouse.overlaps(optBgs[i], cameras[0]))
 				{
-					if(menuItems.length - 1 != curSelected && difficultyChoices.contains(daSelected))
+					if (curSelected != i)
 					{
-						Song.loadFromJson(poop, songLowercase);
-						PlayState.storyDifficulty = curSelected;
-						MusicBeatState.resetState();
-						FlxG.sound.music.volume = 0;
-						PlayState.changedDifficulty = true;
-						PlayState.chartingMode = false;
-						return;
+						curSelected = i;
+						changeSelection();
 					}
+					break;
 				}
-				catch(e:haxe.Exception)
-				{
-					trace('ERROR! ${e.message}');
-	
-					var errorStr:String = e.message;
-					if(errorStr.startsWith('[lime.utils.Assets] ERROR:')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
-					else errorStr += '\n\n' + e.stack;
-
-					missingText.text = 'ERROR WHILE LOADING CHART:\n$errorStr';
-					missingText.screenCenter(Y);
-					missingText.visible = true;
-					missingTextBG.visible = true;
-					FlxG.sound.play(Paths.sound('cancelMenu'));
-
-					super.update(elapsed);
-					return;
-				}
-
-
-				menuItems = menuItemsOG;
-				regenMenu();
 			}
+		}
 
+		var clickedOption:Bool = (FlxG.mouse.justPressed && FlxG.mouse.overlaps(optBgs[curSelected], cameras[0]));
+		if ((controls.ACCEPT || clickedOption) && (cantUnpause <= 0 || !controls.controllerMode))
+		{
+			var daSelected:String = menuItems[curSelected];
 			switch (daSelected)
 			{
-				case "Resume":
+				case 'RESUME':
+					FlxG.mouse.visible = false;
 					close();
-				case 'Change Difficulty':
-					menuItems = difficultyChoices;
-					deleteSkipTimeText();
-					regenMenu();
-				case 'Toggle Practice Mode':
-					PlayState.instance.practiceMode = !PlayState.instance.practiceMode;
-					PlayState.changedDifficulty = true;
-					practiceText.visible = PlayState.instance.practiceMode;
-				case "Restart Song":
+				case 'RESTART':
+					FlxG.mouse.visible = false;
 					restartSong();
-				case "Leave Charting Mode":
-					restartSong();
-					PlayState.chartingMode = false;
-				case 'Skip Time':
-					if(curTime < Conductor.songPosition)
+				case 'SKIP +15s':
+					var targetTime:Float = Conductor.songPosition + 15000;
+					if (targetTime < FlxG.sound.music.length - 1000)
 					{
-						PlayState.startOnTime = curTime;
-						restartSong(true);
+						PlayState.instance.clearNotesBefore(targetTime);
+						PlayState.instance.setSongTime(targetTime);
 					}
-					else
-					{
-						if (curTime != Conductor.songPosition)
-						{
-							PlayState.instance.clearNotesBefore(curTime);
-							PlayState.instance.setSongTime(curTime);
-						}
-						close();
-					}
-				case 'End Song':
+					FlxG.mouse.visible = false;
+					close();
+				case 'END SONG':
+					FlxG.mouse.visible = false;
 					close();
 					PlayState.instance.notes.clear();
 					PlayState.instance.unspawnNotes = [];
 					PlayState.instance.finishSong(true);
-				case 'Toggle Botplay':
+				case 'BOTPLAY':
 					PlayState.instance.cpuControlled = !PlayState.instance.cpuControlled;
 					PlayState.changedDifficulty = true;
 					PlayState.instance.botplayTxt.visible = PlayState.instance.cpuControlled;
 					PlayState.instance.botplayTxt.alpha = 1;
 					PlayState.instance.botplaySine = 0;
-				case 'Options':
-					PlayState.instance.paused = true; // For lua
+					optTexts[curSelected].text = getOptionLabel('BOTPLAY');
+					FlxG.sound.play(Paths.sound('confirmMenu'), 0.4);
+				case 'PRACTICE':
+					PlayState.instance.practiceMode = !PlayState.instance.practiceMode;
+					PlayState.changedDifficulty = true;
+					optTexts[curSelected].text = getOptionLabel('PRACTICE');
+					FlxG.sound.play(Paths.sound('confirmMenu'), 0.4);
+				case 'OPTIONS':
+					FlxG.mouse.visible = false;
+					PlayState.instance.paused = true;
 					PlayState.instance.vocals.volume = 0;
 					PlayState.instance.canResync = false;
 					MusicBeatState.switchState(new OptionsState());
@@ -315,7 +433,8 @@ class PauseSubState extends MusicBeatSubstate
 						FlxG.sound.music.time = pauseMusic.time;
 					}
 					OptionsState.onPlayState = true;
-				case "Exit to menu":
+				case 'EXIT TO MENU':
+					FlxG.mouse.visible = false;
 					#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 					PlayState.deathCounter = 0;
 					PlayState.seenCutscene = false;
@@ -335,21 +454,9 @@ class PauseSubState extends MusicBeatSubstate
 		}
 	}
 
-	function deleteSkipTimeText()
-	{
-		if(skipTimeText != null)
-		{
-			skipTimeText.kill();
-			remove(skipTimeText);
-			skipTimeText.destroy();
-		}
-		skipTimeText = null;
-		skipTimeTracker = null;
-	}
-
 	public static function restartSong(noTrans:Bool = false)
 	{
-		PlayState.instance.paused = true; // For lua
+		PlayState.instance.paused = true;
 		FlxG.sound.music.volume = 0;
 		PlayState.instance.vocals.volume = 0;
 
@@ -370,66 +477,6 @@ class PauseSubState extends MusicBeatSubstate
 	function changeSelection(change:Int = 0):Void
 	{
 		curSelected = FlxMath.wrap(curSelected + change, 0, menuItems.length - 1);
-		for (num => item in grpMenuShit.members)
-		{
-			item.targetY = num - curSelected;
-			item.alpha = 0.6;
-			if (item.targetY == 0)
-			{
-				item.alpha = 1;
-				if(item == skipTimeTracker)
-				{
-					curTime = Math.max(0, Conductor.songPosition);
-					updateSkipTimeText();
-				}
-			}
-		}
-		missingText.visible = false;
-		missingTextBG.visible = false;
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 	}
-
-	function regenMenu():Void {
-		for (i in 0...grpMenuShit.members.length)
-		{
-			var obj:Alphabet = grpMenuShit.members[0];
-			obj.kill();
-			grpMenuShit.remove(obj, true);
-			obj.destroy();
-		}
-
-		for (num => str in menuItems) {
-			var item = new Alphabet(90, 320, Language.getPhrase('pause_$str', str), true);
-			item.isMenuItem = true;
-			item.targetY = num;
-			grpMenuShit.add(item);
-
-			if(str == 'Skip Time')
-			{
-				skipTimeText = new FlxText(0, 0, 0, '', 64);
-				skipTimeText.setFormat(Paths.font("vcr.ttf"), 64, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-				skipTimeText.scrollFactor.set();
-				skipTimeText.borderSize = 2;
-				skipTimeTracker = item;
-				add(skipTimeText);
-
-				updateSkipTextStuff();
-				updateSkipTimeText();
-			}
-		}
-		curSelected = 0;
-		changeSelection();
-	}
-	
-	function updateSkipTextStuff()
-	{
-		if(skipTimeText == null || skipTimeTracker == null) return;
-
-		skipTimeText.x = skipTimeTracker.x + skipTimeTracker.width + 60;
-		skipTimeText.y = skipTimeTracker.y;
-		skipTimeText.visible = (skipTimeTracker.alpha >= 1);
-	}
-
-	function updateSkipTimeText()
-		skipTimeText.text = FlxStringUtil.formatTime(Math.max(0, Math.floor(curTime / 1000)), false) + ' / ' + FlxStringUtil.formatTime(Math.max(0, Math.floor(FlxG.sound.music.length / 1000)), false);
 }
