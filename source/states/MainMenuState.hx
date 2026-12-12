@@ -2,6 +2,7 @@ package states;
 
 import flixel.FlxObject;
 import flixel.effects.FlxFlicker;
+import flixel.util.FlxSpriteUtil;
 import lime.app.Application;
 import states.editors.MasterEditorMenu;
 import options.OptionsState;
@@ -16,26 +17,34 @@ class MainMenuState extends MusicBeatState
 	var optionDescs:Array<String> = [];
 	var optionColors:Array<FlxColor> = [];
 
-	var barBgs:Array<FlxSprite> = [];
-	var barAccents:Array<FlxSprite> = [];
-	var barTopLines:Array<FlxSprite> = [];
-	var barTexts:Array<FlxText> = [];
-	var barNums:Array<FlxText> = [];
-	var barBaseX:Float = 108;
+	var cardBgs:Array<FlxSprite> = [];
+	var cardGlows:Array<FlxSprite> = [];
+	var cardCircles:Array<FlxSprite> = [];
+	var cardTexts:Array<FlxText> = [];
+	var cardNums:Array<FlxText> = [];
+	var cardBaseX:Float = 108;
 
 	var bg:FlxSprite;
 	var magenta:FlxSprite;
 	var camFollow:FlxObject;
+	var targetBgColor:FlxColor = 0xFF00E5FF;
 
-	// Right-side info & visualizer panel
-	var panelAccent:FlxSprite;
-	var panelTitle:FlxText;
-	var panelDesc:FlxText;
-	var eqBars:Array<FlxSprite> = [];
+	// Background particles
+	var particles:Array<FlxSprite> = [];
+	var particleSpeeds:Array<Float> = [];
+
+	// Right-side orbital showcase
+	var orbitAura:FlxSprite;
+	var orbitOuter:FlxSprite;
+	var orbitInner:FlxSprite;
+	var orbitCore:FlxSprite;
+	var showcaseTitle:FlxText;
+	var showcaseDescBg:FlxSprite;
+	var showcaseDesc:FlxText;
 
 	// Far-left Pen / Editors button
 	var penBtnBg:FlxSprite;
-	var penBtnBorder:FlxSprite;
+	var penBtnGlow:FlxSprite;
 	var penIconParts:Array<FlxSprite> = [];
 	var penLabel:FlxText;
 	var penTooltip:FlxText;
@@ -63,7 +72,6 @@ class MainMenuState extends MusicBeatState
 		persistentUpdate = persistentDraw = true;
 		FlxG.mouse.visible = true;
 
-		// Build options list dynamically
 		addMenuOption('story_mode', 'STORY MODE', 'Play through the main story weeks.', 0xFF00E5FF);
 		addMenuOption('freeplay', 'FREEPLAY', 'Jump into any song and chase high scores.', 0xFF00FF9D);
 		#if MODS_ALLOWED
@@ -75,7 +83,7 @@ class MainMenuState extends MusicBeatState
 		addMenuOption('credits', 'CREDITS', 'Meet the creators and contributors.', 0xFFFF4D8D);
 		addMenuOption('options', 'OPTIONS', 'Adjust controls, graphics and gameplay settings.', 0xFFFF8C42);
 
-		var yScroll:Float = 0.15;
+		var yScroll:Float = 0.12;
 		bg = new FlxSprite(-80).loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.scrollFactor.set(0, yScroll);
@@ -85,11 +93,23 @@ class MainMenuState extends MusicBeatState
 		bg.color = 0xFF14182E;
 		add(bg);
 
-		// Dark overlay for clean contrast
-		var darkOverlay:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF070913);
-		darkOverlay.alpha = 0.55;
+		var darkOverlay:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF070912);
+		darkOverlay.alpha = 0.62;
 		darkOverlay.scrollFactor.set();
 		add(darkOverlay);
+
+		// Floating circular particles
+		for (i in 0...12)
+		{
+			var sz:Int = FlxG.random.int(6, 14);
+			var p:FlxSprite = new FlxSprite(FlxG.random.float(100, FlxG.width - 40), FlxG.random.float(0, FlxG.height)).makeGraphic(sz, sz, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawCircle(p, sz / 2, sz / 2, sz / 2, 0xFFFFFFFF);
+			p.alpha = FlxG.random.float(0.12, 0.35);
+			p.scrollFactor.set();
+			add(p);
+			particles.push(p);
+			particleSpeeds.push(FlxG.random.float(20, 50));
+		}
 
 		camFollow = new FlxObject(0, 0, 1, 1);
 		add(camFollow);
@@ -104,119 +124,126 @@ class MainMenuState extends MusicBeatState
 		magenta.color = 0xFFfd719b;
 		add(magenta);
 
-		// Top & bottom decorative lines
-		var topLine:FlxSprite = new FlxSprite(84, 58).makeGraphic(FlxG.width - 114, 2, 0xFF2D3758);
-		topLine.scrollFactor.set();
-		add(topLine);
-
-		var bottomLine:FlxSprite = new FlxSprite(84, FlxG.height - 56).makeGraphic(FlxG.width - 114, 2, 0xFF2D3758);
-		bottomLine.scrollFactor.set();
-		add(bottomLine);
-
-		var headerTitle:FlxText = new FlxText(108, 22, 0, "MAIN MENU", 24);
-		headerTitle.setFormat(Paths.font("vcr.ttf"), 24, 0xFFEAF0FF, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		headerTitle.scrollFactor.set();
-		add(headerTitle);
-
-		// Vertical divider separating far-left Pen sidebar
-		var sideDivider:FlxSprite = new FlxSprite(84, 0).makeGraphic(2, FlxG.height, 0xFF242D4A);
+		// Vertical separator for far-left Pen sidebar
+		var sideDivider:FlxSprite = new FlxSprite(84, 24).makeGraphic(2, FlxG.height - 48, 0xFF2B3556);
+		sideDivider.alpha = 0.65;
 		sideDivider.scrollFactor.set();
 		add(sideDivider);
 
-		// Create far-left Pen / Editors button
+		// Header pill & decorative line
+		var headerTitle:FlxText = new FlxText(108, 22, 0, "MAIN MENU", 26);
+		headerTitle.setFormat(Paths.font("vcr.ttf"), 26, 0xFFEAF0FF, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		headerTitle.scrollFactor.set();
+		add(headerTitle);
+
+		var headerLine:FlxSprite = new FlxSprite(108, 56).makeGraphic(460, 2, 0xFF2D3758);
+		headerLine.scrollFactor.set();
+		add(headerLine);
+
 		createPenButton();
 
-		// Create styled menu rows
-		var startY:Float = 112;
-		var spacing:Float = 82;
+		// Right-side artistic orbital showcase
+		var centerX:Float = 925;
+		var centerY:Float = 310;
+
+		orbitAura = new FlxSprite(centerX - 240, centerY - 240).makeGraphic(480, 480, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(orbitAura, 240, 240, 220, 0xFFFFFFFF);
+		orbitAura.alpha = 0.10;
+		orbitAura.scrollFactor.set();
+		add(orbitAura);
+
+		orbitOuter = new FlxSprite(centerX - 190, centerY - 190).makeGraphic(380, 380, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(orbitOuter, 190, 190, 178, FlxColor.TRANSPARENT, {thickness: 3, color: 0xFFFFFFFF});
+		FlxSpriteUtil.drawCircle(orbitOuter, 190, 12, 8, 0xFFFFFFFF);
+		orbitOuter.alpha = 0.55;
+		orbitOuter.scrollFactor.set();
+		add(orbitOuter);
+
+		orbitInner = new FlxSprite(centerX - 140, centerY - 140).makeGraphic(280, 280, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(orbitInner, 140, 140, 128, FlxColor.TRANSPARENT, {thickness: 2, color: 0xFFFFFFFF});
+		FlxSpriteUtil.drawCircle(orbitInner, 140, 268, 6, 0xFFFFFFFF);
+		orbitInner.alpha = 0.45;
+		orbitInner.scrollFactor.set();
+		add(orbitInner);
+
+		orbitCore = new FlxSprite(centerX - 95, centerY - 95).makeGraphic(190, 190, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(orbitCore, 95, 95, 90, 0xFF0D1224, {thickness: 3, color: 0xFFFFFFFF});
+		orbitCore.alpha = 0.85;
+		orbitCore.scrollFactor.set();
+		add(orbitCore);
+
+		showcaseTitle = new FlxText(centerX - 260, centerY - 26, 520, "", 42);
+		showcaseTitle.setFormat(Paths.font("vcr.ttf"), 42, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		showcaseTitle.scrollFactor.set();
+		add(showcaseTitle);
+
+		showcaseDescBg = new FlxSprite(centerX - 255, centerY + 195).makeGraphic(510, 74, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(showcaseDescBg, 0, 0, 510, 74, 24, 24, 0xFF0C1020, {thickness: 2, color: 0xFF2D3758});
+		showcaseDescBg.alpha = 0.82;
+		showcaseDescBg.scrollFactor.set();
+		add(showcaseDescBg);
+
+		showcaseDesc = new FlxText(centerX - 235, centerY + 214, 470, "", 19);
+		showcaseDesc.setFormat(Paths.font("vcr.ttf"), 19, 0xFFD4DFF7, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		showcaseDesc.scrollFactor.set();
+		add(showcaseDesc);
+
+		// Rounded Pill Menu Rows
+		var startY:Float = 102;
+		var spacing:Float = 84;
 		if (optionIds.length <= 5)
 		{
-			startY = 135;
-			spacing = 90;
+			startY = 126;
+			spacing = 94;
 		}
 
 		for (i in 0...optionIds.length)
 		{
 			var rowY:Float = startY + (i * spacing);
+			var cardW:Int = 440;
+			var cardH:Int = 66;
 
-			var barBg:FlxSprite = new FlxSprite(barBaseX, rowY).makeGraphic(450, 68, 0xFF0D1120);
-			barBg.alpha = 0.78;
-			barBg.scrollFactor.set();
-			add(barBg);
-			barBgs.push(barBg);
+			var glow:FlxSprite = new FlxSprite(cardBaseX - 3, rowY - 3).makeGraphic(cardW + 6, cardH + 6, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawRoundRect(glow, 0, 0, cardW + 6, cardH + 6, 30, 30, optionColors[i]);
+			glow.alpha = 0;
+			glow.scrollFactor.set();
+			add(glow);
+			cardGlows.push(glow);
 
-			var topBorder:FlxSprite = new FlxSprite(barBaseX, rowY).makeGraphic(450, 2, 0xFF232C47);
-			topBorder.scrollFactor.set();
-			add(topBorder);
-			barTopLines.push(topBorder);
+			var cardBg:FlxSprite = new FlxSprite(cardBaseX, rowY).makeGraphic(cardW, cardH, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawRoundRect(cardBg, 0, 0, cardW, cardH, 28, 28, 0xFF0D1120, {thickness: 2, color: 0xFF2A3454});
+			cardBg.alpha = 0.85;
+			cardBg.scrollFactor.set();
+			add(cardBg);
+			cardBgs.push(cardBg);
 
-			var accent:FlxSprite = new FlxSprite(barBaseX, rowY).makeGraphic(8, 68, optionColors[i]);
-			accent.scrollFactor.set();
-			add(accent);
-			barAccents.push(accent);
+			var circleBadge:FlxSprite = new FlxSprite(cardBaseX + 12, rowY + 11).makeGraphic(44, 44, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawCircle(circleBadge, 22, 22, 20, optionColors[i]);
+			circleBadge.scrollFactor.set();
+			add(circleBadge);
+			cardCircles.push(circleBadge);
 
 			var numStr:String = (i + 1 < 10 ? "0" + (i + 1) : "" + (i + 1));
-			var numTxt:FlxText = new FlxText(barBaseX + 390, rowY + 21, 48, numStr, 20);
-			numTxt.setFormat(Paths.font("vcr.ttf"), 20, 0xFF56638A, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			var numTxt:FlxText = new FlxText(cardBaseX + 12, rowY + 21, 44, numStr, 18);
+			numTxt.setFormat(Paths.font("vcr.ttf"), 18, 0xFF080B14, CENTER);
 			numTxt.scrollFactor.set();
 			add(numTxt);
-			barNums.push(numTxt);
+			cardNums.push(numTxt);
 
-			var labelTxt:FlxText = new FlxText(barBaseX + 26, rowY + 17, 360, optionLabels[i], 28);
+			var labelTxt:FlxText = new FlxText(cardBaseX + 72, rowY + 17, 350, optionLabels[i], 28);
 			labelTxt.setFormat(Paths.font("vcr.ttf"), 28, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 			labelTxt.scrollFactor.set();
 			add(labelTxt);
-			barTexts.push(labelTxt);
+			cardTexts.push(labelTxt);
 		}
 
-		// Right-side decorative info panel
-		var panelX:Float = 620;
-		var panelY:Float = 140;
-		var panelW:Int = 610;
-		var panelH:Int = 390;
-
-		var panelBg:FlxSprite = new FlxSprite(panelX, panelY).makeGraphic(panelW, panelH, 0xFF0B0F1D);
-		panelBg.alpha = 0.75;
-		panelBg.scrollFactor.set();
-		add(panelBg);
-
-		var panelTopLine:FlxSprite = new FlxSprite(panelX, panelY).makeGraphic(panelW, 3, 0xFF2B3554);
-		panelTopLine.scrollFactor.set();
-		add(panelTopLine);
-
-		panelAccent = new FlxSprite(panelX, panelY).makeGraphic(panelW, 5, optionColors[0]);
-		panelAccent.scrollFactor.set();
-		add(panelAccent);
-
-		panelTitle = new FlxText(panelX + 32, panelY + 38, panelW - 64, "", 38);
-		panelTitle.setFormat(Paths.font("vcr.ttf"), 38, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		panelTitle.scrollFactor.set();
-		add(panelTitle);
-
-		panelDesc = new FlxText(panelX + 32, panelY + 98, panelW - 64, "", 22);
-		panelDesc.setFormat(Paths.font("vcr.ttf"), 22, 0xFFB8C4E0, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		panelDesc.scrollFactor.set();
-		add(panelDesc);
-
-		// Decorative animated equalizer bars inside the right panel
-		for (j in 0...14)
-		{
-			var eq:FlxSprite = new FlxSprite(panelX + 32 + (j * 38), panelY + 330).makeGraphic(26, 120, 0xFF00E5FF);
-			eq.alpha = 0.45;
-			eq.origin.set(0, 120);
-			eq.scrollFactor.set();
-			add(eq);
-			eqBars.push(eq);
-		}
-
-		// Controls hint
-		var hintTxt:FlxText = new FlxText(108, FlxG.height - 38, 0, "[UP/DOWN] Navigate   [ENTER / CLICK] Select   [LEFT PEN] Editors", 16);
-		hintTxt.setFormat(Paths.font("vcr.ttf"), 16, 0xFF8C99BD, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		// Footer hint & version
+		var hintTxt:FlxText = new FlxText(108, FlxG.height - 34, 0, "[UP/DOWN] Navigate   [ENTER / CLICK] Select   [LEFT PEN] Editors", 15);
+		hintTxt.setFormat(Paths.font("vcr.ttf"), 15, 0xFF8C99BD, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		hintTxt.scrollFactor.set();
 		add(hintTxt);
 
-		// Version info on bottom-right
-		var verText:FlxText = new FlxText(FlxG.width - 440, FlxG.height - 38, 415, "Psych Engine v" + psychEngineVersion + " | FNF v" + Application.current.meta.get('version'), 15);
+		var verText:FlxText = new FlxText(FlxG.width - 440, FlxG.height - 34, 415, "Psych Engine v" + psychEngineVersion + " | FNF v" + Application.current.meta.get('version'), 15);
 		verText.setFormat(Paths.font("vcr.ttf"), 15, 0xFF8C99BD, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		verText.scrollFactor.set();
 		add(verText);
@@ -255,21 +282,23 @@ class MainMenuState extends MusicBeatState
 	function createPenButton()
 	{
 		var bx:Float = 14;
-		var by:Float = 290;
+		var by:Float = 295;
 
-		penBtnBorder = new FlxSprite(bx - 2, by - 2).makeGraphic(58, 108, 0xFF32406B);
-		penBtnBorder.scrollFactor.set();
-		add(penBtnBorder);
+		penBtnGlow = new FlxSprite(bx - 3, by - 3).makeGraphic(62, 112, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(penBtnGlow, 0, 0, 62, 112, 24, 24, 0xFFFFD166);
+		penBtnGlow.alpha = 0;
+		penBtnGlow.scrollFactor.set();
+		add(penBtnGlow);
 
-		penBtnBg = new FlxSprite(bx, by).makeGraphic(54, 104, 0xFF0E1326);
+		penBtnBg = new FlxSprite(bx, by).makeGraphic(56, 106, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(penBtnBg, 0, 0, 56, 106, 22, 22, 0xFF0E1326, {thickness: 2, color: 0xFF32406B});
 		penBtnBg.scrollFactor.set();
 		add(penBtnBg);
 
-		// Simple pixel-styled Pen icon made of clean rectangles
-		var penCap:FlxSprite = new FlxSprite(bx + 24, by + 16).makeGraphic(12, 10, 0xFF00E5FF);
-		var penBody:FlxSprite = new FlxSprite(bx + 20, by + 26).makeGraphic(14, 28, 0xFFFFD166);
-		var penTip:FlxSprite = new FlxSprite(bx + 17, by + 54).makeGraphic(10, 10, 0xFFFFFFFF);
-		var penNib:FlxSprite = new FlxSprite(bx + 14, by + 62).makeGraphic(6, 6, 0xFF00E5FF);
+		var penCap:FlxSprite = new FlxSprite(bx + 25, by + 16).makeGraphic(12, 10, 0xFF00E5FF);
+		var penBody:FlxSprite = new FlxSprite(bx + 21, by + 26).makeGraphic(14, 28, 0xFFFFD166);
+		var penTip:FlxSprite = new FlxSprite(bx + 18, by + 54).makeGraphic(10, 10, 0xFFFFFFFF);
+		var penNib:FlxSprite = new FlxSprite(bx + 15, by + 62).makeGraphic(6, 6, 0xFF00E5FF);
 
 		for (part in [penCap, penBody, penTip, penNib])
 		{
@@ -278,12 +307,12 @@ class MainMenuState extends MusicBeatState
 			penIconParts.push(part);
 		}
 
-		penLabel = new FlxText(bx - 2, by + 76, 58, "TOOLS", 13);
+		penLabel = new FlxText(bx - 2, by + 76, 60, "TOOLS", 13);
 		penLabel.setFormat(Paths.font("vcr.ttf"), 13, 0xFFAAB8DE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		penLabel.scrollFactor.set();
 		add(penLabel);
 
-		penTooltip = new FlxText(92, by + 38, 220, "OPEN EDITORS (7)", 16);
+		penTooltip = new FlxText(94, by + 40, 220, "OPEN EDITORS (7)", 16);
 		penTooltip.setFormat(Paths.font("vcr.ttf"), 16, 0xFFFFD166, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		penTooltip.alpha = 0;
 		penTooltip.scrollFactor.set();
@@ -292,35 +321,57 @@ class MainMenuState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
-		if (FlxG.sound.music.volume < 0.8)
-			FlxG.sound.music.volume = Math.min(FlxG.sound.music.volume + 0.5 * elapsed, 0.8);
-
-		animTimer += elapsed;
-
-		// Animate menu rows smoothly
-		for (i in 0...barBgs.length)
+		if (FlxG.sound.music != null)
 		{
-			var isSel:Bool = (i == curSelected && !hoveringPen);
-			var targetX:Float = isSel ? (barBaseX + 26) : barBaseX;
-			var speed:Float = Math.min(1, elapsed * 12);
-
-			var newX:Float = FlxMath.lerp(barBgs[i].x, targetX, speed);
-			barBgs[i].x = newX;
-			barTopLines[i].x = newX;
-			barAccents[i].x = newX;
-			barTexts[i].x = newX + 26;
-			barNums[i].x = newX + 390;
-
-			barBgs[i].alpha = FlxMath.lerp(barBgs[i].alpha, isSel ? 0.94 : 0.65, speed);
-			barAccents[i].scale.x = FlxMath.lerp(barAccents[i].scale.x, isSel ? 1.6 : 1.0, speed);
+			Conductor.songPosition = FlxG.sound.music.time;
+			if (FlxG.sound.music.volume < 0.8)
+				FlxG.sound.music.volume = Math.min(FlxG.sound.music.volume + 0.5 * elapsed, 0.8);
 		}
 
-		// Animate equalizer decorative bars
-		for (j in 0...eqBars.length)
+		animTimer += elapsed;
+		var speed:Float = Math.min(1, elapsed * 12);
+
+		// Smoothly tint background toward active option color
+		var darkTarget:FlxColor = FlxColor.interpolate(0xFF0D1021, targetBgColor, 0.25);
+		bg.color = FlxColor.interpolate(bg.color, darkTarget, Math.min(1, elapsed * 5));
+
+		// Rotate orbital rings and recover beat pop
+		orbitOuter.angle += 20 * elapsed;
+		orbitInner.angle -= 30 * elapsed;
+		orbitOuter.scale.x = FlxMath.lerp(orbitOuter.scale.x, 1.0, Math.min(1, elapsed * 8));
+		orbitOuter.scale.y = orbitOuter.scale.x;
+		orbitInner.scale.x = FlxMath.lerp(orbitInner.scale.x, 1.0, Math.min(1, elapsed * 8));
+		orbitInner.scale.y = orbitInner.scale.x;
+		orbitAura.alpha = FlxMath.lerp(orbitAura.alpha, 0.11, Math.min(1, elapsed * 6));
+
+		for (i in 0...particles.length)
 		{
-			var wave:Float = 0.25 + 0.75 * Math.abs(Math.sin(animTimer * 3.2 + j * 0.55));
-			eqBars[j].scale.y = wave;
-			eqBars[j].color = optionColors[curSelected];
+			particles[i].y -= particleSpeeds[i] * elapsed;
+			particles[i].x += Math.sin(animTimer * 1.4 + i) * 12 * elapsed;
+			particles[i].color = targetBgColor;
+			if (particles[i].y < -20)
+			{
+				particles[i].y = FlxG.height + 15;
+				particles[i].x = FlxG.random.float(100, FlxG.width - 40);
+			}
+		}
+
+		// Animate rounded menu pills
+		for (i in 0...cardBgs.length)
+		{
+			var isSel:Bool = (i == curSelected && !hoveringPen);
+			var targetX:Float = isSel ? (cardBaseX + 32) : cardBaseX;
+			var newX:Float = FlxMath.lerp(cardBgs[i].x, targetX, speed);
+
+			cardBgs[i].x = newX;
+			cardGlows[i].x = newX - 3;
+			cardCircles[i].x = newX + 12;
+			cardNums[i].x = newX + 12;
+			cardTexts[i].x = newX + 72;
+
+			cardBgs[i].alpha = FlxMath.lerp(cardBgs[i].alpha, isSel ? 0.96 : 0.72, speed);
+			cardGlows[i].alpha = FlxMath.lerp(cardGlows[i].alpha, isSel ? 0.42 : 0.0, speed);
+			cardCircles[i].alpha = FlxMath.lerp(cardCircles[i].alpha, isSel ? 1.0 : 0.55, speed);
 		}
 
 		if (!selectedSomethin)
@@ -349,30 +400,26 @@ class MainMenuState extends MusicBeatState
 				if (timeNotMoving > 4) FlxG.mouse.visible = false;
 			}
 
-			// Check mouse hover over far-left Pen button
 			hoveringPen = FlxG.mouse.overlaps(penBtnBg);
 			if (hoveringPen)
 			{
-				penBtnBorder.color = 0xFFFFD166;
-				penBtnBg.color = 0xFF1A2347;
+				penBtnGlow.alpha = FlxMath.lerp(penBtnGlow.alpha, 0.45, speed);
 				penLabel.color = 0xFFFFD166;
-				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 1, Math.min(1, elapsed * 14));
+				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 1, speed);
 			}
 			else
 			{
-				penBtnBorder.color = 0xFF32406B;
-				penBtnBg.color = 0xFF0E1326;
+				penBtnGlow.alpha = FlxMath.lerp(penBtnGlow.alpha, 0, speed);
 				penLabel.color = 0xFFAAB8DE;
-				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 0, Math.min(1, elapsed * 14));
+				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 0, speed);
 			}
 
-			// Check mouse hover over menu rows
 			var hoveringRow:Int = -1;
 			if (!hoveringPen && mouseMoved)
 			{
-				for (i in 0...barBgs.length)
+				for (i in 0...cardBgs.length)
 				{
-					if (FlxG.mouse.overlaps(barBgs[i]))
+					if (FlxG.mouse.overlaps(cardBgs[i]))
 					{
 						hoveringRow = i;
 						break;
@@ -393,7 +440,6 @@ class MainMenuState extends MusicBeatState
 				MusicBeatState.switchState(new TitleState());
 			}
 
-			// Click on far-left Pen button -> open MasterEditorMenu
 			if (hoveringPen && FlxG.mouse.justPressed)
 			{
 				selectedSomethin = true;
@@ -401,7 +447,7 @@ class MainMenuState extends MusicBeatState
 				FlxG.sound.play(Paths.sound('confirmMenu'));
 				MusicBeatState.switchState(new MasterEditorMenu());
 			}
-			else if (controls.ACCEPT || (FlxG.mouse.justPressed && FlxG.mouse.overlaps(barBgs[curSelected])))
+			else if (controls.ACCEPT || (FlxG.mouse.justPressed && FlxG.mouse.overlaps(cardBgs[curSelected])))
 			{
 				confirmOption();
 			}
@@ -419,6 +465,14 @@ class MainMenuState extends MusicBeatState
 		super.update(elapsed);
 	}
 
+	override function beatHit()
+	{
+		super.beatHit();
+		if (orbitOuter != null) orbitOuter.scale.set(1.06, 1.06);
+		if (orbitInner != null) orbitInner.scale.set(1.08, 1.08);
+		if (orbitAura != null) orbitAura.alpha = 0.22;
+	}
+
 	function confirmOption()
 	{
 		FlxG.sound.play(Paths.sound('confirmMenu'));
@@ -429,7 +483,7 @@ class MainMenuState extends MusicBeatState
 			FlxFlicker.flicker(magenta, 1.1, 0.15, false);
 
 		var option:String = optionIds[curSelected];
-		FlxFlicker.flicker(barBgs[curSelected], 1, 0.06, false, false, function(flick:FlxFlicker)
+		FlxFlicker.flicker(cardBgs[curSelected], 1, 0.06, false, false, function(flick:FlxFlicker)
 		{
 			switch (option)
 			{
@@ -461,14 +515,14 @@ class MainMenuState extends MusicBeatState
 			}
 		});
 
-		for (i in 0...barBgs.length)
+		for (i in 0...cardBgs.length)
 		{
 			if (i == curSelected) continue;
-			FlxTween.tween(barBgs[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(barAccents[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(barTopLines[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(barTexts[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(barNums[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(cardBgs[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(cardGlows[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(cardCircles[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(cardTexts[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(cardNums[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
 		}
 	}
 
@@ -477,19 +531,23 @@ class MainMenuState extends MusicBeatState
 		curSelected = FlxMath.wrap(curSelected + change, 0, optionIds.length - 1);
 		FlxG.sound.play(Paths.sound('scrollMenu'));
 
-		for (i in 0...barTexts.length)
+		targetBgColor = optionColors[curSelected];
+
+		for (i in 0...cardTexts.length)
 		{
 			var isSel:Bool = (i == curSelected);
-			barTexts[i].color = isSel ? optionColors[i] : FlxColor.WHITE;
-			barNums[i].color = isSel ? optionColors[i] : 0xFF56638A;
-			barTopLines[i].color = isSel ? optionColors[i] : 0xFF232C47;
+			cardTexts[i].color = isSel ? optionColors[i] : FlxColor.WHITE;
 		}
 
-		panelAccent.color = optionColors[curSelected];
-		panelTitle.text = optionLabels[curSelected];
-		panelTitle.color = optionColors[curSelected];
-		panelDesc.text = optionDescs[curSelected];
+		orbitAura.color = targetBgColor;
+		orbitOuter.color = targetBgColor;
+		orbitInner.color = targetBgColor;
+		orbitCore.color = targetBgColor;
 
-		camFollow.y = barBgs[curSelected].getGraphicMidpoint().y;
+		showcaseTitle.text = optionLabels[curSelected];
+		showcaseTitle.color = targetBgColor;
+		showcaseDesc.text = optionDescs[curSelected];
+
+		camFollow.y = cardBgs[curSelected].getGraphicMidpoint().y;
 	}
 }
