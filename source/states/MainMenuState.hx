@@ -6,38 +6,47 @@ import lime.app.Application;
 import states.editors.MasterEditorMenu;
 import options.OptionsState;
 
-enum MainMenuColumn {
-	LEFT;
-	CENTER;
-	RIGHT;
-}
-
 class MainMenuState extends MusicBeatState
 {
 	public static var psychEngineVersion:String = '1.0.4'; // This is also used for Discord RPC
 	public static var curSelected:Int = 0;
-	public static var curColumn:MainMenuColumn = CENTER;
-	var allowMouse:Bool = true; //Turn this off to block mouse movement in menus
 
-	var menuItems:FlxTypedGroup<FlxSprite>;
-	var leftItem:FlxSprite;
-	var rightItem:FlxSprite;
+	var optionIds:Array<String> = [];
+	var optionLabels:Array<String> = [];
+	var optionDescs:Array<String> = [];
+	var optionColors:Array<FlxColor> = [];
 
-	//Centered/Text options
-	var optionShit:Array<String> = [
-		'story_mode',
-		'freeplay',
-		#if MODS_ALLOWED 'mods', #end
-		'credits'
-	];
+	var barBgs:Array<FlxSprite> = [];
+	var barAccents:Array<FlxSprite> = [];
+	var barTopLines:Array<FlxSprite> = [];
+	var barTexts:Array<FlxText> = [];
+	var barNums:Array<FlxText> = [];
+	var barBaseX:Float = 108;
 
-	var leftOption:String = #if ACHIEVEMENTS_ALLOWED 'achievements' #else null #end;
-	var rightOption:String = 'options';
-
+	var bg:FlxSprite;
 	var magenta:FlxSprite;
 	var camFollow:FlxObject;
 
+	// Right-side info & visualizer panel
+	var panelAccent:FlxSprite;
+	var panelTitle:FlxText;
+	var panelDesc:FlxText;
+	var eqBars:Array<FlxSprite> = [];
+
+	// Far-left Pen / Editors button
+	var penBtnBg:FlxSprite;
+	var penBtnBorder:FlxSprite;
+	var penIconParts:Array<FlxSprite> = [];
+	var penLabel:FlxText;
+	var penTooltip:FlxText;
+	var hoveringPen:Bool = false;
+
+	var animTimer:Float = 0;
+	var selectedSomethin:Bool = false;
+	var timeNotMoving:Float = 0;
+
 	static var showOutdatedWarning:Bool = true;
+
 	override function create()
 	{
 		super.create();
@@ -48,20 +57,39 @@ class MainMenuState extends MusicBeatState
 		Mods.loadTopMod();
 
 		#if DISCORD_ALLOWED
-		// Updating Discord Rich Presence
 		DiscordClient.changePresence("In the Menus", null);
 		#end
 
 		persistentUpdate = persistentDraw = true;
+		FlxG.mouse.visible = true;
 
-		var yScroll:Float = 0.25;
-		var bg:FlxSprite = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
+		// Build options list dynamically
+		addMenuOption('story_mode', 'STORY MODE', 'Play through the main story weeks.', 0xFF00E5FF);
+		addMenuOption('freeplay', 'FREEPLAY', 'Jump into any song and chase high scores.', 0xFF00FF9D);
+		#if MODS_ALLOWED
+		addMenuOption('mods', 'MODS', 'Enable, disable and manage your installed mods.', 0xFFB366FF);
+		#end
+		#if ACHIEVEMENTS_ALLOWED
+		addMenuOption('achievements', 'ACHIEVEMENTS', 'Check your unlocked trophies and progress.', 0xFFFFD166);
+		#end
+		addMenuOption('credits', 'CREDITS', 'Meet the creators and contributors.', 0xFFFF4D8D);
+		addMenuOption('options', 'OPTIONS', 'Adjust controls, graphics and gameplay settings.', 0xFFFF8C42);
+
+		var yScroll:Float = 0.15;
+		bg = new FlxSprite(-80).loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.scrollFactor.set(0, yScroll);
 		bg.setGraphicSize(Std.int(bg.width * 1.175));
 		bg.updateHitbox();
 		bg.screenCenter();
+		bg.color = 0xFF14182E;
 		add(bg);
+
+		// Dark overlay for clean contrast
+		var darkOverlay:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF070913);
+		darkOverlay.alpha = 0.55;
+		darkOverlay.scrollFactor.set();
+		add(darkOverlay);
 
 		camFollow = new FlxObject(0, 0, 1, 1);
 		add(camFollow);
@@ -76,36 +104,126 @@ class MainMenuState extends MusicBeatState
 		magenta.color = 0xFFfd719b;
 		add(magenta);
 
-		menuItems = new FlxTypedGroup<FlxSprite>();
-		add(menuItems);
+		// Top & bottom decorative lines
+		var topLine:FlxSprite = new FlxSprite(84, 58).makeGraphic(FlxG.width - 114, 2, 0xFF2D3758);
+		topLine.scrollFactor.set();
+		add(topLine);
 
-		for (num => option in optionShit)
+		var bottomLine:FlxSprite = new FlxSprite(84, FlxG.height - 56).makeGraphic(FlxG.width - 114, 2, 0xFF2D3758);
+		bottomLine.scrollFactor.set();
+		add(bottomLine);
+
+		var headerTitle:FlxText = new FlxText(108, 22, 0, "MAIN MENU", 24);
+		headerTitle.setFormat(Paths.font("vcr.ttf"), 24, 0xFFEAF0FF, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		headerTitle.scrollFactor.set();
+		add(headerTitle);
+
+		// Vertical divider separating far-left Pen sidebar
+		var sideDivider:FlxSprite = new FlxSprite(84, 0).makeGraphic(2, FlxG.height, 0xFF242D4A);
+		sideDivider.scrollFactor.set();
+		add(sideDivider);
+
+		// Create far-left Pen / Editors button
+		createPenButton();
+
+		// Create styled menu rows
+		var startY:Float = 112;
+		var spacing:Float = 82;
+		if (optionIds.length <= 5)
 		{
-			var item:FlxSprite = createMenuItem(option, 0, (num * 140) + 90);
-			item.y += (4 - optionShit.length) * 70; // Offsets for when you have anything other than 4 items
-			item.screenCenter(X);
+			startY = 135;
+			spacing = 90;
 		}
 
-		if (leftOption != null)
-			leftItem = createMenuItem(leftOption, 60, 490);
-		if (rightOption != null)
+		for (i in 0...optionIds.length)
 		{
-			rightItem = createMenuItem(rightOption, FlxG.width - 60, 490);
-			rightItem.x -= rightItem.width;
+			var rowY:Float = startY + (i * spacing);
+
+			var barBg:FlxSprite = new FlxSprite(barBaseX, rowY).makeGraphic(450, 68, 0xFF0D1120);
+			barBg.alpha = 0.78;
+			barBg.scrollFactor.set();
+			add(barBg);
+			barBgs.push(barBg);
+
+			var topBorder:FlxSprite = new FlxSprite(barBaseX, rowY).makeGraphic(450, 2, 0xFF232C47);
+			topBorder.scrollFactor.set();
+			add(topBorder);
+			barTopLines.push(topBorder);
+
+			var accent:FlxSprite = new FlxSprite(barBaseX, rowY).makeGraphic(8, 68, optionColors[i]);
+			accent.scrollFactor.set();
+			add(accent);
+			barAccents.push(accent);
+
+			var numStr:String = (i + 1 < 10 ? "0" + (i + 1) : "" + (i + 1));
+			var numTxt:FlxText = new FlxText(barBaseX + 390, rowY + 21, 48, numStr, 20);
+			numTxt.setFormat(Paths.font("vcr.ttf"), 20, 0xFF56638A, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			numTxt.scrollFactor.set();
+			add(numTxt);
+			barNums.push(numTxt);
+
+			var labelTxt:FlxText = new FlxText(barBaseX + 26, rowY + 17, 360, optionLabels[i], 28);
+			labelTxt.setFormat(Paths.font("vcr.ttf"), 28, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			labelTxt.scrollFactor.set();
+			add(labelTxt);
+			barTexts.push(labelTxt);
 		}
 
-		var psychVer:FlxText = new FlxText(12, FlxG.height - 44, 0, "Psych Engine v" + psychEngineVersion, 12);
-		psychVer.scrollFactor.set();
-		psychVer.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		add(psychVer);
-		var fnfVer:FlxText = new FlxText(12, FlxG.height - 24, 0, "Friday Night Funkin' v" + Application.current.meta.get('version'), 12);
-		fnfVer.scrollFactor.set();
-		fnfVer.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		add(fnfVer);
+		// Right-side decorative info panel
+		var panelX:Float = 620;
+		var panelY:Float = 140;
+		var panelW:Int = 610;
+		var panelH:Int = 390;
+
+		var panelBg:FlxSprite = new FlxSprite(panelX, panelY).makeGraphic(panelW, panelH, 0xFF0B0F1D);
+		panelBg.alpha = 0.75;
+		panelBg.scrollFactor.set();
+		add(panelBg);
+
+		var panelTopLine:FlxSprite = new FlxSprite(panelX, panelY).makeGraphic(panelW, 3, 0xFF2B3554);
+		panelTopLine.scrollFactor.set();
+		add(panelTopLine);
+
+		panelAccent = new FlxSprite(panelX, panelY).makeGraphic(panelW, 5, optionColors[0]);
+		panelAccent.scrollFactor.set();
+		add(panelAccent);
+
+		panelTitle = new FlxText(panelX + 32, panelY + 38, panelW - 64, "", 38);
+		panelTitle.setFormat(Paths.font("vcr.ttf"), 38, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		panelTitle.scrollFactor.set();
+		add(panelTitle);
+
+		panelDesc = new FlxText(panelX + 32, panelY + 98, panelW - 64, "", 22);
+		panelDesc.setFormat(Paths.font("vcr.ttf"), 22, 0xFFB8C4E0, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		panelDesc.scrollFactor.set();
+		add(panelDesc);
+
+		// Decorative animated equalizer bars inside the right panel
+		for (j in 0...14)
+		{
+			var eq:FlxSprite = new FlxSprite(panelX + 32 + (j * 38), panelY + 330).makeGraphic(26, 120, 0xFF00E5FF);
+			eq.alpha = 0.45;
+			eq.origin.set(0, 120);
+			eq.scrollFactor.set();
+			add(eq);
+			eqBars.push(eq);
+		}
+
+		// Controls hint
+		var hintTxt:FlxText = new FlxText(108, FlxG.height - 38, 0, "[UP/DOWN] Navigate   [ENTER / CLICK] Select   [LEFT PEN] Editors", 16);
+		hintTxt.setFormat(Paths.font("vcr.ttf"), 16, 0xFF8C99BD, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		hintTxt.scrollFactor.set();
+		add(hintTxt);
+
+		// Version info on bottom-right
+		var verText:FlxText = new FlxText(FlxG.width - 440, FlxG.height - 38, 415, "Psych Engine v" + psychEngineVersion + " | FNF v" + Application.current.meta.get('version'), 15);
+		verText.setFormat(Paths.font("vcr.ttf"), 15, 0xFF8C99BD, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		verText.scrollFactor.set();
+		add(verText);
+
 		changeItem();
 
 		#if ACHIEVEMENTS_ALLOWED
-		// Unlocks "Freaky on a Friday Night" achievement if it's a Friday and between 18:00 PM and 23:59 PM
 		var leDate = Date.now();
 		if (leDate.getDay() == 5 && leDate.getHours() >= 18)
 			Achievements.unlock('friday_night_play');
@@ -126,133 +244,145 @@ class MainMenuState extends MusicBeatState
 		FlxG.camera.follow(camFollow, null, 0.15);
 	}
 
-	function createMenuItem(name:String, x:Float, y:Float):FlxSprite
+	function addMenuOption(id:String, label:String, desc:String, color:FlxColor)
 	{
-		var menuItem:FlxSprite = new FlxSprite(x, y);
-		menuItem.frames = Paths.getSparrowAtlas('mainmenu/menu_$name');
-		menuItem.animation.addByPrefix('idle', '$name idle', 24, true);
-		menuItem.animation.addByPrefix('selected', '$name selected', 24, true);
-		menuItem.animation.play('idle');
-		menuItem.updateHitbox();
-		
-		menuItem.antialiasing = ClientPrefs.data.antialiasing;
-		menuItem.scrollFactor.set();
-		menuItems.add(menuItem);
-		return menuItem;
+		optionIds.push(id);
+		optionLabels.push(label);
+		optionDescs.push(desc);
+		optionColors.push(color);
 	}
 
-	var selectedSomethin:Bool = false;
+	function createPenButton()
+	{
+		var bx:Float = 14;
+		var by:Float = 290;
 
-	var timeNotMoving:Float = 0;
+		penBtnBorder = new FlxSprite(bx - 2, by - 2).makeGraphic(58, 108, 0xFF32406B);
+		penBtnBorder.scrollFactor.set();
+		add(penBtnBorder);
+
+		penBtnBg = new FlxSprite(bx, by).makeGraphic(54, 104, 0xFF0E1326);
+		penBtnBg.scrollFactor.set();
+		add(penBtnBg);
+
+		// Simple pixel-styled Pen icon made of clean rectangles
+		var penCap:FlxSprite = new FlxSprite(bx + 24, by + 16).makeGraphic(12, 10, 0xFF00E5FF);
+		var penBody:FlxSprite = new FlxSprite(bx + 20, by + 26).makeGraphic(14, 28, 0xFFFFD166);
+		var penTip:FlxSprite = new FlxSprite(bx + 17, by + 54).makeGraphic(10, 10, 0xFFFFFFFF);
+		var penNib:FlxSprite = new FlxSprite(bx + 14, by + 62).makeGraphic(6, 6, 0xFF00E5FF);
+
+		for (part in [penCap, penBody, penTip, penNib])
+		{
+			part.scrollFactor.set();
+			add(part);
+			penIconParts.push(part);
+		}
+
+		penLabel = new FlxText(bx - 2, by + 76, 58, "TOOLS", 13);
+		penLabel.setFormat(Paths.font("vcr.ttf"), 13, 0xFFAAB8DE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		penLabel.scrollFactor.set();
+		add(penLabel);
+
+		penTooltip = new FlxText(92, by + 38, 220, "OPEN EDITORS (7)", 16);
+		penTooltip.setFormat(Paths.font("vcr.ttf"), 16, 0xFFFFD166, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		penTooltip.alpha = 0;
+		penTooltip.scrollFactor.set();
+		add(penTooltip);
+	}
+
 	override function update(elapsed:Float)
 	{
 		if (FlxG.sound.music.volume < 0.8)
 			FlxG.sound.music.volume = Math.min(FlxG.sound.music.volume + 0.5 * elapsed, 0.8);
 
+		animTimer += elapsed;
+
+		// Animate menu rows smoothly
+		for (i in 0...barBgs.length)
+		{
+			var isSel:Bool = (i == curSelected && !hoveringPen);
+			var targetX:Float = isSel ? (barBaseX + 26) : barBaseX;
+			var speed:Float = Math.min(1, elapsed * 12);
+
+			var newX:Float = FlxMath.lerp(barBgs[i].x, targetX, speed);
+			barBgs[i].x = newX;
+			barTopLines[i].x = newX;
+			barAccents[i].x = newX;
+			barTexts[i].x = newX + 26;
+			barNums[i].x = newX + 390;
+
+			barBgs[i].alpha = FlxMath.lerp(barBgs[i].alpha, isSel ? 0.94 : 0.65, speed);
+			barAccents[i].scale.x = FlxMath.lerp(barAccents[i].scale.x, isSel ? 1.6 : 1.0, speed);
+		}
+
+		// Animate equalizer decorative bars
+		for (j in 0...eqBars.length)
+		{
+			var wave:Float = 0.25 + 0.75 * Math.abs(Math.sin(animTimer * 3.2 + j * 0.55));
+			eqBars[j].scale.y = wave;
+			eqBars[j].color = optionColors[curSelected];
+		}
+
 		if (!selectedSomethin)
 		{
 			if (controls.UI_UP_P)
+			{
+				hoveringPen = false;
 				changeItem(-1);
+			}
 
 			if (controls.UI_DOWN_P)
-				changeItem(1);
-
-			var allowMouse:Bool = allowMouse;
-			if (allowMouse && ((FlxG.mouse.deltaScreenX != 0 && FlxG.mouse.deltaScreenY != 0) || FlxG.mouse.justPressed)) //FlxG.mouse.deltaScreenX/Y checks is more accurate than FlxG.mouse.justMoved
 			{
-				allowMouse = false;
+				hoveringPen = false;
+				changeItem(1);
+			}
+
+			var mouseMoved:Bool = (FlxG.mouse.deltaScreenX != 0 || FlxG.mouse.deltaScreenY != 0 || FlxG.mouse.justPressed);
+			if (mouseMoved)
+			{
 				FlxG.mouse.visible = true;
 				timeNotMoving = 0;
-
-				var selectedItem:FlxSprite;
-				switch(curColumn)
-				{
-					case CENTER:
-						selectedItem = menuItems.members[curSelected];
-					case LEFT:
-						selectedItem = leftItem;
-					case RIGHT:
-						selectedItem = rightItem;
-				}
-
-				if(leftItem != null && FlxG.mouse.overlaps(leftItem))
-				{
-					allowMouse = true;
-					if(selectedItem != leftItem)
-					{
-						curColumn = LEFT;
-						changeItem();
-					}
-				}
-				else if(rightItem != null && FlxG.mouse.overlaps(rightItem))
-				{
-					allowMouse = true;
-					if(selectedItem != rightItem)
-					{
-						curColumn = RIGHT;
-						changeItem();
-					}
-				}
-				else
-				{
-					var dist:Float = -1;
-					var distItem:Int = -1;
-					for (i in 0...optionShit.length)
-					{
-						var memb:FlxSprite = menuItems.members[i];
-						if(FlxG.mouse.overlaps(memb))
-						{
-							var distance:Float = Math.sqrt(Math.pow(memb.getGraphicMidpoint().x - FlxG.mouse.screenX, 2) + Math.pow(memb.getGraphicMidpoint().y - FlxG.mouse.screenY, 2));
-							if (dist < 0 || distance < dist)
-							{
-								dist = distance;
-								distItem = i;
-								allowMouse = true;
-							}
-						}
-					}
-
-					if(distItem != -1 && selectedItem != menuItems.members[distItem])
-					{
-						curColumn = CENTER;
-						curSelected = distItem;
-						changeItem();
-					}
-				}
 			}
 			else
 			{
 				timeNotMoving += elapsed;
-				if(timeNotMoving > 2) FlxG.mouse.visible = false;
+				if (timeNotMoving > 4) FlxG.mouse.visible = false;
 			}
 
-			switch(curColumn)
+			// Check mouse hover over far-left Pen button
+			hoveringPen = FlxG.mouse.overlaps(penBtnBg);
+			if (hoveringPen)
 			{
-				case CENTER:
-					if(controls.UI_LEFT_P && leftOption != null)
-					{
-						curColumn = LEFT;
-						changeItem();
-					}
-					else if(controls.UI_RIGHT_P && rightOption != null)
-					{
-						curColumn = RIGHT;
-						changeItem();
-					}
+				penBtnBorder.color = 0xFFFFD166;
+				penBtnBg.color = 0xFF1A2347;
+				penLabel.color = 0xFFFFD166;
+				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 1, Math.min(1, elapsed * 14));
+			}
+			else
+			{
+				penBtnBorder.color = 0xFF32406B;
+				penBtnBg.color = 0xFF0E1326;
+				penLabel.color = 0xFFAAB8DE;
+				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 0, Math.min(1, elapsed * 14));
+			}
 
-				case LEFT:
-					if(controls.UI_RIGHT_P)
+			// Check mouse hover over menu rows
+			var hoveringRow:Int = -1;
+			if (!hoveringPen && mouseMoved)
+			{
+				for (i in 0...barBgs.length)
+				{
+					if (FlxG.mouse.overlaps(barBgs[i]))
 					{
-						curColumn = CENTER;
-						changeItem();
+						hoveringRow = i;
+						break;
 					}
-
-				case RIGHT:
-					if(controls.UI_LEFT_P)
-					{
-						curColumn = CENTER;
-						changeItem();
-					}
+				}
+				if (hoveringRow != -1 && hoveringRow != curSelected)
+				{
+					curSelected = hoveringRow;
+					changeItem();
+				}
 			}
 
 			if (controls.BACK)
@@ -263,81 +393,19 @@ class MainMenuState extends MusicBeatState
 				MusicBeatState.switchState(new TitleState());
 			}
 
-			if (controls.ACCEPT || (FlxG.mouse.justPressed && allowMouse))
+			// Click on far-left Pen button -> open MasterEditorMenu
+			if (hoveringPen && FlxG.mouse.justPressed)
 			{
-				FlxG.sound.play(Paths.sound('confirmMenu'));
 				selectedSomethin = true;
 				FlxG.mouse.visible = false;
-
-				if (ClientPrefs.data.flashing)
-					FlxFlicker.flicker(magenta, 1.1, 0.15, false);
-
-				var item:FlxSprite;
-				var option:String;
-				switch(curColumn)
-				{
-					case CENTER:
-						option = optionShit[curSelected];
-						item = menuItems.members[curSelected];
-
-					case LEFT:
-						option = leftOption;
-						item = leftItem;
-
-					case RIGHT:
-						option = rightOption;
-						item = rightItem;
-				}
-
-				FlxFlicker.flicker(item, 1, 0.06, false, false, function(flick:FlxFlicker)
-				{
-					switch (option)
-					{
-						case 'story_mode':
-							MusicBeatState.switchState(new StoryMenuState());
-						case 'freeplay':
-							MusicBeatState.switchState(new FreeplayState());
-
-						#if MODS_ALLOWED
-						case 'mods':
-							MusicBeatState.switchState(new ModsMenuState());
-						#end
-
-						#if ACHIEVEMENTS_ALLOWED
-						case 'achievements':
-							MusicBeatState.switchState(new AchievementsMenuState());
-						#end
-
-						case 'credits':
-							MusicBeatState.switchState(new CreditsState());
-						case 'options':
-							MusicBeatState.switchState(new OptionsState());
-							OptionsState.onPlayState = false;
-							if (PlayState.SONG != null)
-							{
-								PlayState.SONG.arrowSkin = null;
-								PlayState.SONG.splashSkin = null;
-								PlayState.stageUI = 'normal';
-							}
-						case 'donate':
-							CoolUtil.browserLoad('https://ninja-muffin24.itch.io/funkin');
-							selectedSomethin = false;
-							item.visible = true;
-						default:
-							trace('Menu Item ${option} doesn\'t do anything');
-							selectedSomethin = false;
-							item.visible = true;
-					}
-				});
-				
-				for (memb in menuItems)
-				{
-					if(memb == item)
-						continue;
-
-					FlxTween.tween(memb, {alpha: 0}, 0.4, {ease: FlxEase.quadOut});
-				}
+				FlxG.sound.play(Paths.sound('confirmMenu'));
+				MusicBeatState.switchState(new MasterEditorMenu());
 			}
+			else if (controls.ACCEPT || (FlxG.mouse.justPressed && FlxG.mouse.overlaps(barBgs[curSelected])))
+			{
+				confirmOption();
+			}
+
 			#if desktop
 			if (controls.justPressed('debug_1'))
 			{
@@ -351,30 +419,77 @@ class MainMenuState extends MusicBeatState
 		super.update(elapsed);
 	}
 
+	function confirmOption()
+	{
+		FlxG.sound.play(Paths.sound('confirmMenu'));
+		selectedSomethin = true;
+		FlxG.mouse.visible = false;
+
+		if (ClientPrefs.data.flashing)
+			FlxFlicker.flicker(magenta, 1.1, 0.15, false);
+
+		var option:String = optionIds[curSelected];
+		FlxFlicker.flicker(barBgs[curSelected], 1, 0.06, false, false, function(flick:FlxFlicker)
+		{
+			switch (option)
+			{
+				case 'story_mode':
+					MusicBeatState.switchState(new StoryMenuState());
+				case 'freeplay':
+					MusicBeatState.switchState(new FreeplayState());
+				#if MODS_ALLOWED
+				case 'mods':
+					MusicBeatState.switchState(new ModsMenuState());
+				#end
+				#if ACHIEVEMENTS_ALLOWED
+				case 'achievements':
+					MusicBeatState.switchState(new AchievementsMenuState());
+				#end
+				case 'credits':
+					MusicBeatState.switchState(new CreditsState());
+				case 'options':
+					MusicBeatState.switchState(new OptionsState());
+					OptionsState.onPlayState = false;
+					if (PlayState.SONG != null)
+					{
+						PlayState.SONG.arrowSkin = null;
+						PlayState.SONG.splashSkin = null;
+						PlayState.stageUI = 'normal';
+					}
+				default:
+					selectedSomethin = false;
+			}
+		});
+
+		for (i in 0...barBgs.length)
+		{
+			if (i == curSelected) continue;
+			FlxTween.tween(barBgs[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(barAccents[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(barTopLines[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(barTexts[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+			FlxTween.tween(barNums[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
+		}
+	}
+
 	function changeItem(change:Int = 0)
 	{
-		if(change != 0) curColumn = CENTER;
-		curSelected = FlxMath.wrap(curSelected + change, 0, optionShit.length - 1);
+		curSelected = FlxMath.wrap(curSelected + change, 0, optionIds.length - 1);
 		FlxG.sound.play(Paths.sound('scrollMenu'));
 
-		for (item in menuItems)
+		for (i in 0...barTexts.length)
 		{
-			item.animation.play('idle');
-			item.centerOffsets();
+			var isSel:Bool = (i == curSelected);
+			barTexts[i].color = isSel ? optionColors[i] : FlxColor.WHITE;
+			barNums[i].color = isSel ? optionColors[i] : 0xFF56638A;
+			barTopLines[i].color = isSel ? optionColors[i] : 0xFF232C47;
 		}
 
-		var selectedItem:FlxSprite;
-		switch(curColumn)
-		{
-			case CENTER:
-				selectedItem = menuItems.members[curSelected];
-			case LEFT:
-				selectedItem = leftItem;
-			case RIGHT:
-				selectedItem = rightItem;
-		}
-		selectedItem.animation.play('selected');
-		selectedItem.centerOffsets();
-		camFollow.y = selectedItem.getGraphicMidpoint().y;
+		panelAccent.color = optionColors[curSelected];
+		panelTitle.text = optionLabels[curSelected];
+		panelTitle.color = optionColors[curSelected];
+		panelDesc.text = optionDescs[curSelected];
+
+		camFollow.y = barBgs[curSelected].getGraphicMidpoint().y;
 	}
 }
