@@ -246,7 +246,9 @@ class MusicPlayer extends FlxGroup
 		FlxG.autoPause = (!playingMusic && ClientPrefs.data.autoPause);
 		active = visible = playingMusic;
 
-		instance.scoreBG.visible = instance.diffText.visible = instance.scoreText.visible = !playingMusic; //Hide Freeplay texts and boxes if playingMusic is true
+		instance.scoreCardGlow.visible = instance.scoreCardBg.visible = instance.scoreCardAccent.visible =
+			instance.scoreTitle.visible = instance.scoreText.visible = instance.accuracyText.visible =
+			instance.diffPillBg.visible = instance.diffText.visible = !playingMusic; //Hide Freeplay texts and boxes if playingMusic is true
 		songTxt.visible = timeTxt.visible = songBG.visible = playbackTxt.visible = playbackBG.visible = progressBar.visible = playingMusic; //Show Music Player texts and boxes if playingMusic is true
 
 		for (i in playbackSymbols)
@@ -275,7 +277,6 @@ class MusicPlayer extends FlxGroup
 			progressBar.numDivisions = 0;
 
 			instance.bottomText.text = instance.bottomString;
-			instance.positionHighscore();
 		}
 		progressBar.updateBar();
 	}
