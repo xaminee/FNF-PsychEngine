@@ -27,14 +27,15 @@ class FreeplayState extends MusicBeatState
 	var curDifficulty:Int = -1;
 	private static var lastDifficultyName:String = Difficulty.getDefault();
 
+	public var scoreBG:FlxSprite;
 	var scoreCardBg:FlxSprite;
 	var scoreCardGlow:FlxSprite;
 	var scoreCardAccent:FlxSprite;
 	var scoreTitle:FlxText;
-	var scoreText:FlxText;
+	public var scoreText:FlxText;
 	var accuracyText:FlxText;
 	var diffPillBg:FlxSprite;
-	var diffText:FlxText;
+	public var diffText:FlxText;
 
 	var lerpScore:Int = 0;
 	var lerpRating:Float = 0;
@@ -190,6 +191,7 @@ class FreeplayState extends MusicBeatState
 		scoreCardBg.alpha = 0.88;
 		scoreCardBg.scrollFactor.set();
 		add(scoreCardBg);
+		scoreBG = scoreCardBg;
 
 		scoreCardAccent = new FlxSprite(cardX + 28, cardY + 22).makeGraphic(cardW - 56, 4, 0xFFFFFFFF);
 		scoreCardAccent.scrollFactor.set();
@@ -258,6 +260,7 @@ class FreeplayState extends MusicBeatState
 		
 		changeSelection();
 		updateTexts();
+		positionHighscore();
 		super.create();
 	}
 
@@ -564,6 +567,51 @@ class FreeplayState extends MusicBeatState
 		opponentVocals = FlxDestroyUtil.destroy(opponentVocals);
 	}
 
+	public function positionHighscore():Void
+	{
+		if(scoreCardBg == null) return;
+
+		var cardX:Float = scoreCardBg.x;
+		var cardY:Float = scoreCardBg.y;
+		var cardW:Float = scoreCardBg.width;
+
+		if(scoreCardGlow != null)
+		{
+			scoreCardGlow.x = cardX - 4;
+			scoreCardGlow.y = cardY - 4;
+		}
+		if(scoreCardAccent != null)
+		{
+			scoreCardAccent.x = cardX + 28;
+			scoreCardAccent.y = cardY + 22;
+		}
+		if(scoreTitle != null)
+		{
+			scoreTitle.x = cardX + 24;
+			scoreTitle.y = cardY + 38;
+		}
+		if(scoreText != null)
+		{
+			scoreText.x = cardX + 24;
+			scoreText.y = cardY + 72;
+		}
+		if(accuracyText != null)
+		{
+			accuracyText.x = cardX + 24;
+			accuracyText.y = cardY + 128;
+		}
+		if(diffPillBg != null)
+		{
+			diffPillBg.x = cardX + 60;
+			diffPillBg.y = cardY + 188;
+		}
+		if(diffText != null)
+		{
+			diffText.x = cardX + 60;
+			diffText.y = cardY + 203;
+		}
+	}
+
 	function changeDiff(change:Int = 0)
 	{
 		if (player.playingMusic)
@@ -584,6 +632,7 @@ class FreeplayState extends MusicBeatState
 
 		missingText.visible = false;
 		missingTextBG.visible = false;
+		positionHighscore();
 	}
 
 	function changeSelection(change:Int = 0, playSound:Bool = true)
@@ -626,7 +675,7 @@ class FreeplayState extends MusicBeatState
 		
 		var savedDiff:String = songs[curSelected].lastDifficulty;
 		var lastDiff:Int = Difficulty.list.indexOf(lastDifficultyName);
-		if(savedDiff != null && !Difficulty.list.contains(savedDiff) && Difficulty.list.contains(savedDiff))
+		if(savedDiff != null && Difficulty.list.contains(savedDiff))
 			curDifficulty = Math.round(Math.max(0, Difficulty.list.indexOf(savedDiff)));
 		else if(lastDiff > -1)
 			curDifficulty = lastDiff;
