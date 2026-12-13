@@ -1,462 +1,372 @@
 package states;
 
-import flixel.FlxObject;
-import flixel.effects.FlxFlicker;
+import backend.PlayableChar;
+import backend.PlayableChar.PlayableCharData;
+
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.display.FlxGridOverlay;
+import flixel.math.FlxMath;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
 import flixel.util.FlxSpriteUtil;
-import lime.app.Application;
-import states.editors.MasterEditorMenu;
+
+import objects.Character;
 import options.OptionsState;
+import states.editors.MasterEditorMenu;
 
 class MainMenuState extends MusicBeatState
 {
-	public static var psychEngineVersion:String = '1.0.4'; // This is also used for Discord RPC
+	public static var psychEngineVersion:String = '1.0.4'; // Used for Discord RPC
 	public static var curSelected:Int = 0;
 
-	var optionIds:Array<String> = [];
-	var optionLabels:Array<String> = [];
-	var optionDescs:Array<String> = [];
-	var optionColors:Array<FlxColor> = [];
+	// Arcade Palette
+	static inline var COL_BG_1:Int     = 0xFF12081F;
+	static inline var COL_BG_2:Int     = 0xFF1A0D2E;
+	static inline var COL_PURPLE:Int   = 0xFF5B2EFF;
+	static inline var COL_PINK:Int     = 0xFFFF2AA8;
+	static inline var COL_CYAN:Int     = 0xFF00F0FF;
+	static inline var COL_YELLOW:Int   = 0xFFFFE600;
+	static inline var COL_DARK:Int     = 0xFF160B28;
+	static inline var COL_DOOR:Int     = 0xFF1E1333;
 
+	var optionShit:Array<String> = ['story_mode', 'freeplay', 'options', 'mods'];
+	var optionLabels:Array<String> = ['STORY', 'FREEPLAY', 'OPTIONS', 'MODS'];
+
+	var cardShadows:Array<FlxSprite> = [];
 	var cardBgs:Array<FlxSprite> = [];
-	var cardGlows:Array<FlxSprite> = [];
-	var cardCircles:Array<FlxSprite> = [];
 	var cardTexts:Array<FlxText> = [];
-	var cardNums:Array<FlxText> = [];
-	var cardBaseX:Float = 108;
 
-	var bg:FlxSprite;
-	var magenta:FlxSprite;
-	var camFollow:FlxObject;
-	var targetBgColor:FlxColor = 0xFF00E5FF;
+	// Bottom pills: Credits & Editors
+	var creditsBg:FlxSprite;
+	var creditsShadow:FlxSprite;
+	var editorsBg:FlxSprite;
+	var editorsShadow:FlxSprite;
 
-	// Background particles
-	var particles:Array<FlxSprite> = [];
-	var particleSpeeds:Array<Float> = [];
+	// Right Character Showcase (clickable to enter Lab!)
+	var rightPanelShadow:FlxSprite;
+	var rightPanelBg:FlxSprite;
+	var charShowcase:Character;
+	var charBadgeBg:FlxSprite;
+	var charBadgeTxt:FlxText;
+	var switchHintTxt:FlxText;
 
-	// Right-side orbital showcase
-	var orbitAura:FlxSprite;
-	var orbitOuter:FlxSprite;
-	var orbitInner:FlxSprite;
-	var orbitCore:FlxSprite;
-	var showcaseTitle:FlxText;
-	var showcaseDescBg:FlxSprite;
-	var showcaseDesc:FlxText;
+	// Cinematic Lab Doors
+	var doorLeft:FlxSprite;
+	var doorRight:FlxSprite;
+	var doorStripeL:FlxSprite;
+	var doorStripeR:FlxSprite;
 
-	// Far-left Pen / Editors button
-	var penBtnBg:FlxSprite;
-	var penBtnGlow:FlxSprite;
-	var penIconParts:Array<FlxSprite> = [];
-	var penLabel:FlxText;
-	var penTooltip:FlxText;
-	var hoveringPen:Bool = false;
-
-	var animTimer:Float = 0;
+	var checkerBg:FlxBackdrop;
 	var selectedSomethin:Bool = false;
-	var timeNotMoving:Float = 0;
-
-	static var showOutdatedWarning:Bool = true;
 
 	override function create()
 	{
-		super.create();
-
-		#if MODS_ALLOWED
-		Mods.pushGlobalMods();
-		#end
-		Mods.loadTopMod();
+		Paths.clearStoredMemory();
+		Paths.clearUnusedMemory();
 
 		#if DISCORD_ALLOWED
 		DiscordClient.changePresence("In the Menus", null);
 		#end
 
+		PlayableChar.reload();
 		persistentUpdate = persistentDraw = true;
+
+		var aa:Bool = ClientPrefs.data.antialiasing;
+
+		// 1. Arcade Checkerboard Background
+		var bgSolid = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, COL_BG_1);
+		add(bgSolid);
+
+		checkerBg = new FlxBackdrop(FlxGridOverlay.createGrid(64, 64, 128, 128, true, COL_BG_2, 0x0));
+		checkerBg.velocity.set(26, 26);
+		checkerBg.antialiasing = aa;
+		add(checkerBg);
+
+		// Concentric corner ring accents (matching thumbnail)
+		var ringTop = new FlxSprite(520, -90).makeGraphic(220, 220, 0x00000000);
+		FlxSpriteUtil.drawCircle(ringTop, 110, 110, 100, 0x00000000, {thickness: 16, color: FlxColor.WHITE});
+		FlxSpriteUtil.drawCircle(ringTop, 110, 110, 65, 0x00000000, {thickness: 14, color: COL_PINK});
+		ringTop.antialiasing = aa;
+		add(ringTop);
+
+		var ringBot = new FlxSprite(-85, FlxG.height - 145).makeGraphic(220, 220, 0x00000000);
+		FlxSpriteUtil.drawCircle(ringBot, 110, 110, 100, 0x00000000, {thickness: 16, color: FlxColor.WHITE});
+		FlxSpriteUtil.drawCircle(ringBot, 110, 110, 65, 0x00000000, {thickness: 14, color: COL_PINK});
+		ringBot.antialiasing = aa;
+		add(ringBot);
+
+		// 2. Right Tilted Character Showcase Panel (Hot Pink / Purple)
+		var activeChar:PlayableCharData = PlayableChar.currentData;
+
+		rightPanelShadow = new FlxSprite(748, -40).makeGraphic(580, 820, FlxColor.WHITE);
+		rightPanelShadow.color = COL_PURPLE;
+		rightPanelShadow.angle = -5.5;
+		rightPanelShadow.antialiasing = aa;
+		add(rightPanelShadow);
+
+		rightPanelBg = new FlxSprite(764, -40).makeGraphic(580, 820, FlxColor.WHITE);
+		rightPanelBg.color = (activeChar.id == 'bf') ? COL_PINK : activeChar.color;
+		rightPanelBg.angle = -5.5;
+		rightPanelBg.antialiasing = aa;
+		add(rightPanelBg);
+
+		// Spawn active playable character on the right
+		Mods.currentModDirectory = activeChar.folder;
+		try
+		{
+			charShowcase = new Character(0, 0, activeChar.character, true);
+			charShowcase.flipX = !charShowcase.flipX;
+			var scale:Float = Math.min(1.12, 430 / Math.max(1, charShowcase.height));
+			charShowcase.scale.set(scale, scale);
+			charShowcase.updateHitbox();
+			charShowcase.setPosition(
+				785 + (470 - charShowcase.width) * 0.5,
+				590 - charShowcase.height
+			);
+			charShowcase.antialiasing = aa;
+			add(charShowcase);
+			charShowcase.dance();
+		}
+		catch (e:Dynamic)
+		{
+			trace('MainMenuState: Error loading showcase char: $e');
+		}
+
+		// Character Name & Switch Pill on the right
+		charBadgeBg = new FlxSprite(830, 594).makeGraphic(360, 50, FlxColor.WHITE);
+		charBadgeBg.color = COL_DARK;
+		charBadgeBg.angle = -2.0;
+		charBadgeBg.antialiasing = aa;
+		add(charBadgeBg);
+
+		charBadgeTxt = new FlxText(830, 602, 360, activeChar.name, 26);
+		charBadgeTxt.setFormat(Paths.font("vcr.ttf"), 26, COL_YELLOW, CENTER);
+		charBadgeTxt.angle = -2.0;
+		charBadgeTxt.antialiasing = aa;
+		add(charBadgeTxt);
+
+		switchHintTxt = new FlxText(830, 648, 360, "[CLICK / C] SWITCH PLAYER", 16);
+		switchHintTxt.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
+		switchHintTxt.borderSize = 2;
+		switchHintTxt.antialiasing = aa;
+		add(switchHintTxt);
+
+		// 3. Top-Left "MAIN MENU" Tilted Header (matching thumbnail)
+		var titleShadow = new FlxSprite(76, 46).makeGraphic(480, 74, FlxColor.WHITE);
+		titleShadow.color = COL_PINK;
+		titleShadow.angle = 3.0;
+		titleShadow.antialiasing = aa;
+		add(titleShadow);
+
+		var titleBg = new FlxSprite(68, 38).makeGraphic(480, 74, FlxColor.WHITE);
+		titleBg.color = COL_PURPLE;
+		titleBg.angle = 3.0;
+		titleBg.antialiasing = aa;
+		add(titleBg);
+
+		var titleTxt = new FlxText(68, 52, 480, "MAIN MENU", 44);
+		titleTxt.setFormat(Paths.font("vcr.ttf"), 44, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
+		titleTxt.borderSize = 3;
+		titleTxt.angle = 3.0;
+		titleTxt.antialiasing = aa;
+		add(titleTxt);
+
+		// 4. 2x2 Tilted Arcade Grid (STORY | FREEPLAY / OPTIONS | MODS)
+		var startX:Float = 68;
+		var startY:Float = 152;
+		var cardW:Float = 290;
+		var cardH:Float = 148;
+		var gapX:Float = 24;
+		var gapY:Float = 26;
+
+		for (i in 0...optionShit.length)
+		{
+			var col:Int = i % 2;
+			var row:Int = Math.floor(i / 2);
+			var cx:Float = startX + col * (cardW + gapX);
+			var cy:Float = startY + row * (cardH + gapY) + (col * 18);
+
+			var sh = new FlxSprite(cx + 10, cy + 10).makeGraphic(Std.int(cardW), Std.int(cardH), FlxColor.WHITE);
+			sh.color = COL_PINK;
+			sh.angle = 3.0;
+			sh.antialiasing = aa;
+			add(sh);
+			cardShadows.push(sh);
+
+			var bg = new FlxSprite(cx, cy).makeGraphic(Std.int(cardW), Std.int(cardH), FlxColor.WHITE);
+			bg.color = COL_PURPLE;
+			bg.angle = 3.0;
+			bg.antialiasing = aa;
+			add(bg);
+			cardBgs.push(bg);
+
+			var txt = new FlxText(cx, cy + 48, cardW, optionLabels[i], 40);
+			txt.setFormat(Paths.font("vcr.ttf"), 40, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
+			txt.borderSize = 3;
+			txt.angle = 3.0;
+			txt.antialiasing = aa;
+			add(txt);
+			cardTexts.push(txt);
+		}
+
+		// 5. Bottom Pills: CREDITS & EDITORS [7]
+		creditsShadow = new FlxSprite(76, 540).makeGraphic(210, 52, FlxColor.WHITE);
+		creditsShadow.color = COL_CYAN;
+		creditsShadow.angle = 2.0;
+		creditsShadow.antialiasing = aa;
+		add(creditsShadow);
+
+		creditsBg = new FlxSprite(70, 534).makeGraphic(210, 52, FlxColor.WHITE);
+		creditsBg.color = COL_PURPLE;
+		creditsBg.angle = 2.0;
+		creditsBg.antialiasing = aa;
+		add(creditsBg);
+
+		var credTxt = new FlxText(70, 546, 210, "CREDITS", 24);
+		credTxt.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
+		credTxt.borderSize = 2;
+		credTxt.angle = 2.0;
+		credTxt.antialiasing = aa;
+		add(credTxt);
+
+		editorsShadow = new FlxSprite(308, 540).makeGraphic(230, 52, FlxColor.WHITE);
+		editorsShadow.color = COL_YELLOW;
+		editorsShadow.angle = 2.0;
+		editorsShadow.antialiasing = aa;
+		add(editorsShadow);
+
+		editorsBg = new FlxSprite(302, 534).makeGraphic(230, 52, FlxColor.WHITE);
+		editorsBg.color = COL_DARK;
+		editorsBg.angle = 2.0;
+		editorsBg.antialiasing = aa;
+		add(editorsBg);
+
+		var edTxt = new FlxText(302, 546, 230, "EDITORS [7]", 22);
+		edTxt.setFormat(Paths.font("vcr.ttf"), 22, COL_YELLOW, CENTER);
+		edTxt.angle = 2.0;
+		edTxt.antialiasing = aa;
+		add(edTxt);
+
+		// Version footer
+		var verTxt = new FlxText(16, FlxG.height - 26, 520, "Psych Engine v" + psychEngineVersion + " | Arcade Edition", 14);
+		verTxt.setFormat(Paths.font("vcr.ttf"), 14, 0xFFAA99CC, LEFT);
+		verTxt.antialiasing = aa;
+		add(verTxt);
+
+		// 6. Cinematic Lab Doors (hidden offscreen until entering Lab)
+		doorLeft = new FlxSprite(-FlxG.width / 2 - 20, 0).makeGraphic(Std.int(FlxG.width / 2) + 4, FlxG.height, COL_DOOR);
+		add(doorLeft);
+		doorStripeL = new FlxSprite(-20, 0).makeGraphic(10, FlxG.height, COL_CYAN);
+		add(doorStripeL);
+
+		doorRight = new FlxSprite(FlxG.width + 20, 0).makeGraphic(Std.int(FlxG.width / 2) + 4, FlxG.height, COL_DOOR);
+		add(doorRight);
+		doorStripeR = new FlxSprite(FlxG.width + 20, 0).makeGraphic(10, FlxG.height, COL_PINK);
+		add(doorStripeR);
+
+		changeItem(0);
 		FlxG.mouse.visible = true;
-
-		addMenuOption('story_mode', 'STORY MODE', 'Play through the main story weeks.', 0xFF00E5FF);
-		addMenuOption('freeplay', 'FREEPLAY', 'Jump into any song and chase high scores.', 0xFF00FF9D);
-		#if MODS_ALLOWED
-		addMenuOption('mods', 'MODS', 'Enable, disable and manage your installed mods.', 0xFFB366FF);
-		#end
-		#if ACHIEVEMENTS_ALLOWED
-		addMenuOption('achievements', 'ACHIEVEMENTS', 'Check your unlocked trophies and progress.', 0xFFFFD166);
-		#end
-		addMenuOption('credits', 'CREDITS', 'Meet the creators and contributors.', 0xFFFF4D8D);
-		addMenuOption('options', 'OPTIONS', 'Adjust controls, graphics and gameplay settings.', 0xFFFF8C42);
-
-		var yScroll:Float = 0.12;
-		bg = new FlxSprite(-80).loadGraphic(Paths.image('menuDesat'));
-		bg.antialiasing = ClientPrefs.data.antialiasing;
-		bg.scrollFactor.set(0, yScroll);
-		bg.setGraphicSize(Std.int(bg.width * 1.175));
-		bg.updateHitbox();
-		bg.screenCenter();
-		bg.color = 0xFF14182E;
-		add(bg);
-
-		var darkOverlay:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, 0xFF070912);
-		darkOverlay.alpha = 0.62;
-		darkOverlay.scrollFactor.set();
-		add(darkOverlay);
-
-		// Floating circular particles
-		for (i in 0...12)
-		{
-			var sz:Int = FlxG.random.int(6, 14);
-			var p:FlxSprite = new FlxSprite(FlxG.random.float(100, FlxG.width - 40), FlxG.random.float(0, FlxG.height)).makeGraphic(sz, sz, FlxColor.TRANSPARENT, true);
-			FlxSpriteUtil.drawCircle(p, sz / 2, sz / 2, sz / 2, 0xFFFFFFFF);
-			p.alpha = FlxG.random.float(0.12, 0.35);
-			p.scrollFactor.set();
-			add(p);
-			particles.push(p);
-			particleSpeeds.push(FlxG.random.float(20, 50));
-		}
-
-		camFollow = new FlxObject(0, 0, 1, 1);
-		add(camFollow);
-
-		magenta = new FlxSprite(-80).loadGraphic(Paths.image('menuDesat'));
-		magenta.antialiasing = ClientPrefs.data.antialiasing;
-		magenta.scrollFactor.set(0, yScroll);
-		magenta.setGraphicSize(Std.int(magenta.width * 1.175));
-		magenta.updateHitbox();
-		magenta.screenCenter();
-		magenta.visible = false;
-		magenta.color = 0xFFfd719b;
-		add(magenta);
-
-		// Vertical separator for far-left Pen sidebar
-		var sideDivider:FlxSprite = new FlxSprite(84, 24).makeGraphic(2, FlxG.height - 48, 0xFF2B3556);
-		sideDivider.alpha = 0.65;
-		sideDivider.scrollFactor.set();
-		add(sideDivider);
-
-		// Header pill & decorative line
-		var headerTitle:FlxText = new FlxText(108, 22, 0, "MAIN MENU", 26);
-		headerTitle.setFormat(Paths.font("vcr.ttf"), 26, 0xFFEAF0FF, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		headerTitle.scrollFactor.set();
-		add(headerTitle);
-
-		var headerLine:FlxSprite = new FlxSprite(108, 56).makeGraphic(460, 2, 0xFF2D3758);
-		headerLine.scrollFactor.set();
-		add(headerLine);
-
-		createPenButton();
-
-		// Right-side artistic orbital showcase
-		var centerX:Float = 925;
-		var centerY:Float = 310;
-
-		orbitAura = new FlxSprite(centerX - 240, centerY - 240).makeGraphic(480, 480, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawCircle(orbitAura, 240, 240, 220, 0xFFFFFFFF);
-		orbitAura.alpha = 0.10;
-		orbitAura.scrollFactor.set();
-		add(orbitAura);
-
-		orbitOuter = new FlxSprite(centerX - 190, centerY - 190).makeGraphic(380, 380, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawCircle(orbitOuter, 190, 190, 178, FlxColor.TRANSPARENT, {thickness: 3, color: 0xFFFFFFFF});
-		FlxSpriteUtil.drawCircle(orbitOuter, 190, 12, 8, 0xFFFFFFFF);
-		orbitOuter.alpha = 0.55;
-		orbitOuter.scrollFactor.set();
-		add(orbitOuter);
-
-		orbitInner = new FlxSprite(centerX - 140, centerY - 140).makeGraphic(280, 280, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawCircle(orbitInner, 140, 140, 128, FlxColor.TRANSPARENT, {thickness: 2, color: 0xFFFFFFFF});
-		FlxSpriteUtil.drawCircle(orbitInner, 140, 268, 6, 0xFFFFFFFF);
-		orbitInner.alpha = 0.45;
-		orbitInner.scrollFactor.set();
-		add(orbitInner);
-
-		orbitCore = new FlxSprite(centerX - 95, centerY - 95).makeGraphic(190, 190, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawCircle(orbitCore, 95, 95, 90, 0xFF0D1224, {thickness: 3, color: 0xFFFFFFFF});
-		orbitCore.alpha = 0.85;
-		orbitCore.scrollFactor.set();
-		add(orbitCore);
-
-		showcaseTitle = new FlxText(centerX - 260, centerY - 26, 520, "", 42);
-		showcaseTitle.setFormat(Paths.font("vcr.ttf"), 42, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		showcaseTitle.scrollFactor.set();
-		add(showcaseTitle);
-
-		showcaseDescBg = new FlxSprite(centerX - 255, centerY + 195).makeGraphic(510, 74, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawRoundRect(showcaseDescBg, 0, 0, 510, 74, 24, 24, 0xFF0C1020, {thickness: 2, color: 0xFF2D3758});
-		showcaseDescBg.alpha = 0.82;
-		showcaseDescBg.scrollFactor.set();
-		add(showcaseDescBg);
-
-		showcaseDesc = new FlxText(centerX - 235, centerY + 214, 470, "", 19);
-		showcaseDesc.setFormat(Paths.font("vcr.ttf"), 19, 0xFFD4DFF7, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		showcaseDesc.scrollFactor.set();
-		add(showcaseDesc);
-
-		// Rounded Pill Menu Rows
-		var startY:Float = 102;
-		var spacing:Float = 84;
-		if (optionIds.length <= 5)
-		{
-			startY = 126;
-			spacing = 94;
-		}
-
-		for (i in 0...optionIds.length)
-		{
-			var rowY:Float = startY + (i * spacing);
-			var cardW:Int = 440;
-			var cardH:Int = 66;
-
-			var glow:FlxSprite = new FlxSprite(cardBaseX - 3, rowY - 3).makeGraphic(cardW + 6, cardH + 6, FlxColor.TRANSPARENT, true);
-			FlxSpriteUtil.drawRoundRect(glow, 0, 0, cardW + 6, cardH + 6, 30, 30, optionColors[i]);
-			glow.alpha = 0;
-			glow.scrollFactor.set();
-			add(glow);
-			cardGlows.push(glow);
-
-			var cardBg:FlxSprite = new FlxSprite(cardBaseX, rowY).makeGraphic(cardW, cardH, FlxColor.TRANSPARENT, true);
-			FlxSpriteUtil.drawRoundRect(cardBg, 0, 0, cardW, cardH, 28, 28, 0xFF0D1120, {thickness: 2, color: 0xFF2A3454});
-			cardBg.alpha = 0.85;
-			cardBg.scrollFactor.set();
-			add(cardBg);
-			cardBgs.push(cardBg);
-
-			var circleBadge:FlxSprite = new FlxSprite(cardBaseX + 12, rowY + 11).makeGraphic(44, 44, FlxColor.TRANSPARENT, true);
-			FlxSpriteUtil.drawCircle(circleBadge, 22, 22, 20, optionColors[i]);
-			circleBadge.scrollFactor.set();
-			add(circleBadge);
-			cardCircles.push(circleBadge);
-
-			var numStr:String = (i + 1 < 10 ? "0" + (i + 1) : "" + (i + 1));
-			var numTxt:FlxText = new FlxText(cardBaseX + 12, rowY + 21, 44, numStr, 18);
-			numTxt.setFormat(Paths.font("vcr.ttf"), 18, 0xFF080B14, CENTER);
-			numTxt.scrollFactor.set();
-			add(numTxt);
-			cardNums.push(numTxt);
-
-			var labelTxt:FlxText = new FlxText(cardBaseX + 72, rowY + 17, 350, optionLabels[i], 28);
-			labelTxt.setFormat(Paths.font("vcr.ttf"), 28, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-			labelTxt.scrollFactor.set();
-			add(labelTxt);
-			cardTexts.push(labelTxt);
-		}
-
-		// Footer hint & version
-		var hintTxt:FlxText = new FlxText(108, FlxG.height - 34, 0, "[UP/DOWN] Navigate   [ENTER / CLICK] Select   [LEFT PEN] Editors", 15);
-		hintTxt.setFormat(Paths.font("vcr.ttf"), 15, 0xFF8C99BD, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		hintTxt.scrollFactor.set();
-		add(hintTxt);
-
-		var verText:FlxText = new FlxText(FlxG.width - 440, FlxG.height - 34, 415, "Psych Engine v" + psychEngineVersion + " | FNF v" + Application.current.meta.get('version'), 15);
-		verText.setFormat(Paths.font("vcr.ttf"), 15, 0xFF8C99BD, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		verText.scrollFactor.set();
-		add(verText);
-
-		changeItem();
-
-		#if ACHIEVEMENTS_ALLOWED
-		var leDate = Date.now();
-		if (leDate.getDay() == 5 && leDate.getHours() >= 18)
-			Achievements.unlock('friday_night_play');
-
-		#if MODS_ALLOWED
-		Achievements.reloadList();
-		#end
-		#end
-
-		#if CHECK_FOR_UPDATES
-		if (showOutdatedWarning && ClientPrefs.data.checkForUpdates && substates.OutdatedSubState.updateVersion != psychEngineVersion) {
-			persistentUpdate = false;
-			showOutdatedWarning = false;
-			openSubState(new substates.OutdatedSubState());
-		}
-		#end
-
-		FlxG.camera.follow(camFollow, null, 0.15);
+		super.create();
 	}
 
-	function addMenuOption(id:String, label:String, desc:String, color:FlxColor)
+	function changeItem(huh:Int = 0):Void
 	{
-		optionIds.push(id);
-		optionLabels.push(label);
-		optionDescs.push(desc);
-		optionColors.push(color);
-	}
-
-	function createPenButton()
-	{
-		var bx:Float = 14;
-		var by:Float = 295;
-
-		penBtnGlow = new FlxSprite(bx - 3, by - 3).makeGraphic(62, 112, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawRoundRect(penBtnGlow, 0, 0, 62, 112, 24, 24, 0xFFFFD166);
-		penBtnGlow.alpha = 0;
-		penBtnGlow.scrollFactor.set();
-		add(penBtnGlow);
-
-		penBtnBg = new FlxSprite(bx, by).makeGraphic(56, 106, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawRoundRect(penBtnBg, 0, 0, 56, 106, 22, 22, 0xFF0E1326, {thickness: 2, color: 0xFF32406B});
-		penBtnBg.scrollFactor.set();
-		add(penBtnBg);
-
-		var penCap:FlxSprite = new FlxSprite(bx + 25, by + 16).makeGraphic(12, 10, 0xFF00E5FF);
-		var penBody:FlxSprite = new FlxSprite(bx + 21, by + 26).makeGraphic(14, 28, 0xFFFFD166);
-		var penTip:FlxSprite = new FlxSprite(bx + 18, by + 54).makeGraphic(10, 10, 0xFFFFFFFF);
-		var penNib:FlxSprite = new FlxSprite(bx + 15, by + 62).makeGraphic(6, 6, 0xFF00E5FF);
-
-		for (part in [penCap, penBody, penTip, penNib])
+		if (huh != 0)
 		{
-			part.scrollFactor.set();
-			add(part);
-			penIconParts.push(part);
+			curSelected = (curSelected + huh + optionShit.length) % optionShit.length;
+			FlxG.sound.play(Paths.sound('scrollMenu'));
 		}
 
-		penLabel = new FlxText(bx - 2, by + 76, 60, "TOOLS", 13);
-		penLabel.setFormat(Paths.font("vcr.ttf"), 13, 0xFFAAB8DE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		penLabel.scrollFactor.set();
-		add(penLabel);
-
-		penTooltip = new FlxText(94, by + 40, 220, "OPEN EDITORS (7)", 16);
-		penTooltip.setFormat(Paths.font("vcr.ttf"), 16, 0xFFFFD166, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		penTooltip.alpha = 0;
-		penTooltip.scrollFactor.set();
-		add(penTooltip);
+		for (i in 0...optionShit.length)
+		{
+			var isSel:Bool = (i == curSelected);
+			cardBgs[i].color = isSel ? COL_PINK : COL_PURPLE;
+			cardShadows[i].color = isSel ? COL_YELLOW : COL_CYAN;
+			var s:Float = isSel ? 1.05 : 1.0;
+			cardBgs[i].scale.set(s, s);
+			cardShadows[i].scale.set(s, s);
+			cardTexts[i].scale.set(s, s);
+		}
 	}
 
 	override function update(elapsed:Float)
 	{
-		if (FlxG.sound.music != null)
-		{
-			Conductor.songPosition = FlxG.sound.music.time;
-			if (FlxG.sound.music.volume < 0.8)
-				FlxG.sound.music.volume = Math.min(FlxG.sound.music.volume + 0.5 * elapsed, 0.8);
-		}
-
-		animTimer += elapsed;
-		var speed:Float = Math.min(1, elapsed * 12);
-
-		// Smoothly tint background toward active option color
-		var darkTarget:FlxColor = FlxColor.interpolate(0xFF0D1021, targetBgColor, 0.25);
-		bg.color = FlxColor.interpolate(bg.color, darkTarget, Math.min(1, elapsed * 5));
-
-		// Rotate orbital rings and recover beat pop
-		orbitOuter.angle += 20 * elapsed;
-		orbitInner.angle -= 30 * elapsed;
-		orbitOuter.scale.x = FlxMath.lerp(orbitOuter.scale.x, 1.0, Math.min(1, elapsed * 8));
-		orbitOuter.scale.y = orbitOuter.scale.x;
-		orbitInner.scale.x = FlxMath.lerp(orbitInner.scale.x, 1.0, Math.min(1, elapsed * 8));
-		orbitInner.scale.y = orbitInner.scale.x;
-		orbitAura.alpha = FlxMath.lerp(orbitAura.alpha, 0.11, Math.min(1, elapsed * 6));
-
-		for (i in 0...particles.length)
-		{
-			particles[i].y -= particleSpeeds[i] * elapsed;
-			particles[i].x += Math.sin(animTimer * 1.4 + i) * 12 * elapsed;
-			particles[i].color = targetBgColor;
-			if (particles[i].y < -20)
-			{
-				particles[i].y = FlxG.height + 15;
-				particles[i].x = FlxG.random.float(100, FlxG.width - 40);
-			}
-		}
-
-		// Animate rounded menu pills
-		for (i in 0...cardBgs.length)
-		{
-			var isSel:Bool = (i == curSelected && !hoveringPen);
-			var targetX:Float = isSel ? (cardBaseX + 32) : cardBaseX;
-			var newX:Float = FlxMath.lerp(cardBgs[i].x, targetX, speed);
-
-			cardBgs[i].x = newX;
-			cardGlows[i].x = newX - 3;
-			cardCircles[i].x = newX + 12;
-			cardNums[i].x = newX + 12;
-			cardTexts[i].x = newX + 72;
-
-			cardBgs[i].alpha = FlxMath.lerp(cardBgs[i].alpha, isSel ? 0.96 : 0.72, speed);
-			cardGlows[i].alpha = FlxMath.lerp(cardGlows[i].alpha, isSel ? 0.42 : 0.0, speed);
-			cardCircles[i].alpha = FlxMath.lerp(cardCircles[i].alpha, isSel ? 1.0 : 0.55, speed);
-		}
+		FlxG.camera.zoom = FlxMath.lerp(1, FlxG.camera.zoom, Math.exp(-elapsed * 10));
 
 		if (!selectedSomethin)
 		{
-			if (controls.UI_UP_P)
-			{
-				hoveringPen = false;
-				changeItem(-1);
-			}
+			if (controls.UI_LEFT_P) changeItem(-1);
+			if (controls.UI_RIGHT_P) changeItem(1);
+			if (controls.UI_UP_P) changeItem(-2);
+			if (controls.UI_DOWN_P) changeItem(2);
 
-			if (controls.UI_DOWN_P)
-			{
-				hoveringPen = false;
-				changeItem(1);
-			}
+			// Hover effects on bottom pills
+			var overCred:Bool = FlxG.mouse.overlaps(creditsBg);
+			var overEdit:Bool = FlxG.mouse.overlaps(editorsBg);
+			creditsBg.color = overCred ? COL_PINK : COL_PURPLE;
+			editorsBg.color = overEdit ? COL_PURPLE : COL_DARK;
 
-			var mouseMoved:Bool = (FlxG.mouse.deltaScreenX != 0 || FlxG.mouse.deltaScreenY != 0 || FlxG.mouse.justPressed);
-			if (mouseMoved)
-			{
-				FlxG.mouse.visible = true;
-				timeNotMoving = 0;
-			}
-			else
-			{
-				timeNotMoving += elapsed;
-				if (timeNotMoving > 4) FlxG.mouse.visible = false;
-			}
+			// Hover effect on right character showcase
+			var overChar:Bool = FlxG.mouse.overlaps(rightPanelBg) || (charShowcase != null && FlxG.mouse.overlaps(charShowcase));
+			switchHintTxt.color = overChar ? COL_YELLOW : FlxColor.WHITE;
 
-			hoveringPen = FlxG.mouse.overlaps(penBtnBg);
-			if (hoveringPen)
+			if (FlxG.mouse.justPressed)
 			{
-				penBtnGlow.alpha = FlxMath.lerp(penBtnGlow.alpha, 0.45, speed);
-				penLabel.color = 0xFFFFD166;
-				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 1, speed);
-			}
-			else
-			{
-				penBtnGlow.alpha = FlxMath.lerp(penBtnGlow.alpha, 0, speed);
-				penLabel.color = 0xFFAAB8DE;
-				penTooltip.alpha = FlxMath.lerp(penTooltip.alpha, 0, speed);
-			}
+				if (overChar)
+				{
+					openCharacterLab();
+					return;
+				}
+				if (overCred)
+				{
+					selectedSomethin = true;
+					FlxG.sound.play(Paths.sound('confirmMenu'));
+					MusicBeatState.switchState(new CreditsState());
+					return;
+				}
+				if (overEdit)
+				{
+					selectedSomethin = true;
+					FlxG.sound.play(Paths.sound('confirmMenu'));
+					MusicBeatState.switchState(new MasterEditorMenu());
+					return;
+				}
 
-			var hoveringRow:Int = -1;
-			if (!hoveringPen && mouseMoved)
-			{
-				for (i in 0...cardBgs.length)
+				for (i in 0...optionShit.length)
 				{
 					if (FlxG.mouse.overlaps(cardBgs[i]))
 					{
-						hoveringRow = i;
+						if (curSelected == i)
+							confirmSelection();
+						else
+						{
+							curSelected = i;
+							FlxG.sound.play(Paths.sound('scrollMenu'));
+							changeItem(0);
+						}
 						break;
 					}
 				}
-				if (hoveringRow != -1 && hoveringRow != curSelected)
-				{
-					curSelected = hoveringRow;
-					changeItem();
-				}
 			}
 
-			if (controls.BACK)
+			if (FlxG.keys.justPressed.C)
+			{
+				openCharacterLab();
+			}
+			else if (controls.ACCEPT)
+			{
+				confirmSelection();
+			}
+			else if (controls.BACK)
 			{
 				selectedSomethin = true;
-				FlxG.mouse.visible = false;
 				FlxG.sound.play(Paths.sound('cancelMenu'));
 				MusicBeatState.switchState(new TitleState());
 			}
-
-			if (hoveringPen && FlxG.mouse.justPressed)
-			{
-				selectedSomethin = true;
-				FlxG.mouse.visible = false;
-				FlxG.sound.play(Paths.sound('confirmMenu'));
-				MusicBeatState.switchState(new MasterEditorMenu());
-			}
-			else if (controls.ACCEPT || (FlxG.mouse.justPressed && FlxG.mouse.overlaps(cardBgs[curSelected])))
-			{
-				confirmOption();
-			}
-
 			#if desktop
-			if (controls.justPressed('debug_1'))
+			else if (controls.justPressed('debug_1'))
 			{
 				selectedSomethin = true;
-				FlxG.mouse.visible = false;
 				MusicBeatState.switchState(new MasterEditorMenu());
 			}
 			#end
@@ -465,89 +375,62 @@ class MainMenuState extends MusicBeatState
 		super.update(elapsed);
 	}
 
-	override function beatHit()
+	function openCharacterLab():Void
 	{
-		super.beatHit();
-		if (orbitOuter != null) orbitOuter.scale.set(1.06, 1.06);
-		if (orbitInner != null) orbitInner.scale.set(1.08, 1.08);
-		if (orbitAura != null) orbitAura.alpha = 0.22;
+		selectedSomethin = true;
+		FlxG.sound.play(Paths.sound('confirmMenu'));
+
+		if (charShowcase != null)
+		{
+			if (charShowcase.animation.getByName('hey') != null)
+				charShowcase.playAnim('hey', true);
+			else if (charShowcase.animation.getByName('singUP') != null)
+				charShowcase.playAnim('singUP', true);
+		}
+
+		// Close Cinematic Lab Doors, then switch to CharacterSelectState
+		FlxTween.tween(doorLeft, {x: 0}, 0.36, {ease: FlxEase.expoIn});
+		FlxTween.tween(doorStripeL, {x: Std.int(FlxG.width / 2) - 10}, 0.36, {ease: FlxEase.expoIn});
+		FlxTween.tween(doorRight, {x: Std.int(FlxG.width / 2)}, 0.36, {ease: FlxEase.expoIn});
+		FlxTween.tween(doorStripeR, {x: Std.int(FlxG.width / 2)}, 0.36, {
+			ease: FlxEase.expoIn,
+			onComplete: function(_) {
+				FlxG.camera.shake(0.004, 0.12);
+				MusicBeatState.switchState(new CharacterSelectState());
+			}
+		});
 	}
 
-	function confirmOption()
+	function confirmSelection():Void
 	{
-		FlxG.sound.play(Paths.sound('confirmMenu'));
 		selectedSomethin = true;
-		FlxG.mouse.visible = false;
+		FlxG.sound.play(Paths.sound('confirmMenu'));
 
-		if (ClientPrefs.data.flashing)
-			FlxFlicker.flicker(magenta, 1.1, 0.15, false);
+		var daChoice:String = optionShit[curSelected];
+		FlxTween.tween(cardBgs[curSelected], {alpha: 0.4}, 0.12, {type: FlxTweenType.PINGPONG});
 
-		var option:String = optionIds[curSelected];
-		FlxFlicker.flicker(cardBgs[curSelected], 1, 0.06, false, false, function(flick:FlxFlicker)
+		new FlxTimer().start(0.35, function(_)
 		{
-			switch (option)
+			switch (daChoice)
 			{
 				case 'story_mode':
 					MusicBeatState.switchState(new StoryMenuState());
 				case 'freeplay':
 					MusicBeatState.switchState(new FreeplayState());
-				#if MODS_ALLOWED
-				case 'mods':
-					MusicBeatState.switchState(new ModsMenuState());
-				#end
-				#if ACHIEVEMENTS_ALLOWED
-				case 'achievements':
-					MusicBeatState.switchState(new AchievementsMenuState());
-				#end
-				case 'credits':
-					MusicBeatState.switchState(new CreditsState());
 				case 'options':
 					MusicBeatState.switchState(new OptionsState());
 					OptionsState.onPlayState = false;
-					if (PlayState.SONG != null)
-					{
-						PlayState.SONG.arrowSkin = null;
-						PlayState.SONG.splashSkin = null;
-						PlayState.stageUI = 'normal';
-					}
-				default:
-					selectedSomethin = false;
+				case 'mods':
+					MusicBeatState.switchState(new ModsMenuState());
 			}
 		});
-
-		for (i in 0...cardBgs.length)
-		{
-			if (i == curSelected) continue;
-			FlxTween.tween(cardBgs[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(cardGlows[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(cardCircles[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(cardTexts[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-			FlxTween.tween(cardNums[i], {alpha: 0}, 0.35, {ease: FlxEase.quadOut});
-		}
 	}
 
-	function changeItem(change:Int = 0)
+	override function beatHit()
 	{
-		curSelected = FlxMath.wrap(curSelected + change, 0, optionIds.length - 1);
-		FlxG.sound.play(Paths.sound('scrollMenu'));
-
-		targetBgColor = optionColors[curSelected];
-
-		for (i in 0...cardTexts.length)
-		{
-			var isSel:Bool = (i == curSelected);
-			cardTexts[i].color = isSel ? optionColors[i] : FlxColor.WHITE;
-		}
-
-		orbitAura.color = targetBgColor;
-		orbitOuter.color = targetBgColor;
-		orbitInner.color = targetBgColor;
-		orbitCore.color = targetBgColor;
-
-		showcaseTitle.text = optionLabels[curSelected];
-		showcaseTitle.color = targetBgColor;
-		showcaseDesc.text = optionDescs[curSelected];
-
-		camFollow.y = cardBgs[curSelected].getGraphicMidpoint().y;
+		super.beatHit();
+		FlxG.camera.zoom = 1.015;
+		if (charShowcase != null && !selectedSomethin)
+			charShowcase.dance();
 	}
 }
