@@ -66,7 +66,7 @@ class PlayableChar
 						name: charId.toUpperCase(),
 						character: charId.toLowerCase(),
 						icon: charId.toLowerCase(),
-						color: 0xFFFF2AA8,
+						color: 0xFF44FF66,
 						folder: dir,
 						hideBaseWeeks: true,
 						songSuffix: '-' + charId.toLowerCase()
@@ -101,7 +101,6 @@ class PlayableChar
 		}
 		#end
 
-		// Keep currentData synced
 		var found:Bool = false;
 		for (c in list)
 		{
@@ -131,15 +130,24 @@ class PlayableChar
 		currentData = data;
 	}
 
-	public static function isWeekAllowed(weekFolder:String):Bool
+	public static function isWeekAllowed(weekFolder:String, ?weekFileName:String = ''):Bool
 	{
 		if (weekFolder == null) weekFolder = '';
-		var lower:String = weekFolder.toLowerCase();
+		if (weekFileName == null) weekFileName = '';
+
+		var lowerFolder:String = weekFolder.toLowerCase();
+		var lowerFile:String = weekFileName.toLowerCase();
+
+		// Hide Weekend 1 (Pico week: Darnell, Lit Up, 2Hot, Blazin') from BF unless switched to Pico
+		if (lowerFile == 'weekend1')
+		{
+			return (currentId == 'pico' || currentId == 'pico-playable');
+		}
 
 		// Any playablecharacter-* mod folder is locked unless it is the currently switched character
-		if (StringTools.startsWith(lower, 'playablecharacter-'))
+		if (lowerFolder.indexOf('playablecharacter-') != -1)
 		{
-			return (weekFolder == currentFolder && currentId != 'bf');
+			return (currentFolder.length > 0 && lowerFolder.indexOf(currentFolder.toLowerCase()) != -1 && currentId != 'bf');
 		}
 
 		// If switched to a custom character with hideBaseWeeks = true, hide normal/BF weeks
