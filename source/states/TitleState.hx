@@ -68,6 +68,12 @@ class TitleState extends MusicBeatState
 
 		if (!initialized)
 		{
+			FlxG.save.bind('funkin', CoolUtil.getSavePath());
+			ClientPrefs.loadPrefs();
+			Language.reloadPhrases();
+			Highscore.load();
+			if (FlxG.save.data != null && FlxG.save.data.weekCompleted != null)
+				StoryMenuState.weekCompleted = FlxG.save.data.weekCompleted;
 			if (FlxG.save.data != null && FlxG.save.data.fullscreen)
 				FlxG.fullscreen = FlxG.save.data.fullscreen;
 			persistentUpdate = true;
