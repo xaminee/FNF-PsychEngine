@@ -3,6 +3,7 @@ package states;
 import backend.WeekData;
 import backend.Highscore;
 import backend.Song;
+import backend.PlayableChar;
 
 import objects.HealthIcon;
 import objects.MusicPlayer;
@@ -119,6 +120,7 @@ class FreeplayState extends MusicBeatState
 		#end
 
 		FlxG.mouse.visible = true;
+		var aa:Bool = ClientPrefs.data.antialiasing;
 
 		if (WeekData.weeksList.length < 1)
 		{
@@ -132,9 +134,10 @@ class FreeplayState extends MusicBeatState
 
 		for (i in 0...WeekData.weeksList.length)
 		{
+			var leWeek:WeekData = WeekData.weeksLoaded.get(WeekData.weeksList[i]);
+			if (!PlayableChar.isWeekAllowed(leWeek.folder)) continue;
 			if (weekIsLocked(WeekData.weeksList[i])) continue;
 
-			var leWeek:WeekData = WeekData.weeksLoaded.get(WeekData.weeksList[i]);
 			WeekData.setDirectoryFromWeek(leWeek);
 			for (song in leWeek.songs)
 			{
@@ -145,6 +148,16 @@ class FreeplayState extends MusicBeatState
 			}
 		}
 		Mods.loadTopMod();
+
+		if (songs.length < 1)
+		{
+			FlxTransitionableState.skipNextTransIn = true;
+			persistentUpdate = false;
+			MusicBeatState.switchState(new states.ErrorState("NO SONGS FOR " + PlayableChar.currentData.name + "\n\nPress ACCEPT or BACK to return to Main Menu.",
+				function() MusicBeatState.switchState(new states.MainMenuState()),
+				function() MusicBeatState.switchState(new states.MainMenuState())));
+			return;
+		}
 
 		// 1. Lightweight single-sprite checkerboard background
 		var bg:FlxSprite = new FlxSprite(0, 0).makeGraphic(FlxG.width, FlxG.height, COL_BG_DARK);
@@ -166,11 +179,13 @@ class FreeplayState extends MusicBeatState
 		// 2. Top-left 3-bar (≡) Toggle Button + Header
 		toggleShadow = new FlxSprite(34, 28).makeGraphic(56, 52, COL_PINK);
 		toggleShadow.angle = -3;
+		toggleShadow.antialiasing = aa;
 		toggleShadow.scrollFactor.set(0, 0);
 		add(toggleShadow);
 
 		toggleBg = new FlxSprite(28, 22).makeGraphic(56, 52, COL_PURPLE);
 		toggleBg.angle = -3;
+		toggleBg.antialiasing = aa;
 		toggleBg.scrollFactor.set(0, 0);
 		add(toggleBg);
 
@@ -178,6 +193,7 @@ class FreeplayState extends MusicBeatState
 		{
 			var bar:FlxSprite = new FlxSprite(40, 34 + b * 11).makeGraphic(32, 5, FlxColor.WHITE);
 			bar.angle = -3;
+			bar.antialiasing = aa;
 			bar.scrollFactor.set(0, 0);
 			add(bar);
 			toggleBars.push(bar);
@@ -185,11 +201,13 @@ class FreeplayState extends MusicBeatState
 
 		var titleShadow:FlxSprite = new FlxSprite(106, 28).makeGraphic(270, 52, COL_PINK);
 		titleShadow.angle = -3;
+		titleShadow.antialiasing = aa;
 		titleShadow.scrollFactor.set(0, 0);
 		add(titleShadow);
 
 		var titleBg:FlxSprite = new FlxSprite(100, 22).makeGraphic(270, 52, COL_PURPLE);
 		titleBg.angle = -3;
+		titleBg.antialiasing = aa;
 		titleBg.scrollFactor.set(0, 0);
 		add(titleBg);
 
@@ -197,6 +215,7 @@ class FreeplayState extends MusicBeatState
 		titleTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 		titleTxt.borderSize = 3;
 		titleTxt.angle = -3;
+		titleTxt.antialiasing = aa;
 		titleTxt.scrollFactor.set(0, 0);
 		add(titleTxt);
 
@@ -221,7 +240,7 @@ class FreeplayState extends MusicBeatState
 		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 51, 0xFF101016);
 		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 34, COL_PINK);
 		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 10, COL_BG_DARK);
-		vinylDisc.antialiasing = ClientPrefs.data.antialiasing;
+		vinylDisc.antialiasing = aa;
 		vinylDisc.scrollFactor.set(0, 0);
 		vinylDisc.visible = false;
 		add(vinylDisc);
@@ -244,21 +263,25 @@ class FreeplayState extends MusicBeatState
 			var shadow:FlxSprite = new FlxSprite(cx + 8, cy + 8).makeGraphic(cardW, cardH, FlxColor.WHITE);
 			shadow.color = COL_PINK;
 			shadow.angle = -1.5;
+			shadow.antialiasing = aa;
 			shadow.scrollFactor.set(0, 0);
 			add(shadow);
 
 			var card:FlxSprite = new FlxSprite(cx, cy).makeGraphic(cardW, cardH, FlxColor.WHITE);
 			card.color = COL_CARD_DARK;
 			card.angle = -1.5;
+			card.antialiasing = aa;
 			card.scrollFactor.set(0, 0);
 			add(card);
 
 			var coverBg:FlxSprite = new FlxSprite(cx + 54, cy + 16).makeGraphic(150, 150, FlxColor.WHITE);
 			coverBg.color = COL_PURPLE;
+			coverBg.antialiasing = aa;
 			coverBg.scrollFactor.set(0, 0);
 			add(coverBg);
 
 			var coverImg:FlxSprite = new FlxSprite(cx + 54, cy + 16);
+			coverImg.antialiasing = aa;
 			coverImg.scrollFactor.set(0, 0);
 			coverImg.visible = false;
 			add(coverImg);
@@ -271,6 +294,7 @@ class FreeplayState extends MusicBeatState
 			var title:FlxText = new FlxText(cx + 10, cy + 182, cardW - 20, "", 22);
 			title.setFormat(Paths.font("vcr.ttf"), 22, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 			title.borderSize = 2;
+			title.antialiasing = aa;
 			title.scrollFactor.set(0, 0);
 			add(title);
 
@@ -294,12 +318,14 @@ class FreeplayState extends MusicBeatState
 			var shadow:FlxSprite = new FlxSprite(44, ry + 6).makeGraphic(800, 64, FlxColor.WHITE);
 			shadow.color = COL_PINK;
 			shadow.angle = -1;
+			shadow.antialiasing = aa;
 			shadow.scrollFactor.set(0, 0);
 			add(shadow);
 
 			var bgRow:FlxSprite = new FlxSprite(38, ry).makeGraphic(800, 64, FlxColor.WHITE);
 			bgRow.color = COL_CARD_DARK;
 			bgRow.angle = -1;
+			bgRow.antialiasing = aa;
 			bgRow.scrollFactor.set(0, 0);
 			add(bgRow);
 
@@ -313,6 +339,7 @@ class FreeplayState extends MusicBeatState
 			var title:FlxText = new FlxText(138, ry + 15, 680, "", 28);
 			title.setFormat(Paths.font("vcr.ttf"), 28, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 			title.borderSize = 2;
+			title.antialiasing = aa;
 			title.scrollFactor.set(0, 0);
 			add(title);
 
@@ -328,11 +355,13 @@ class FreeplayState extends MusicBeatState
 		// 6. Right-Side Score & Difficulty Card (scoreBG preserved for MusicPlayer)
 		scoreShadow = new FlxSprite(924, 114).makeGraphic(330, 320, COL_CYAN);
 		scoreShadow.angle = -2.5;
+		scoreShadow.antialiasing = aa;
 		scoreShadow.scrollFactor.set(0, 0);
 		add(scoreShadow);
 
 		scoreBG = new FlxSprite(916, 106).makeGraphic(330, 320, COL_PURPLE);
 		scoreBG.angle = -2.5;
+		scoreBG.antialiasing = aa;
 		scoreBG.scrollFactor.set(0, 0);
 		add(scoreBG);
 
@@ -356,6 +385,7 @@ class FreeplayState extends MusicBeatState
 
 		var diffBox:FlxSprite = new FlxSprite(936, 270).makeGraphic(290, 58, COL_BG_DARK);
 		diffBox.angle = -2;
+		diffBox.antialiasing = aa;
 		diffBox.scrollFactor.set(0, 0);
 		add(diffBox);
 
@@ -485,9 +515,6 @@ class FreeplayState extends MusicBeatState
 						slot.title.visible = true;
 						slot.title.text = song.songName;
 
-						// 1) Check images/disc/<song-name>.png (works in assets/shared/ and mods/<mod>/)
-						// 2) Fallback to images/unknownMod.png (150x150)
-						// 3) Final fallback to opponent HealthIcon
 						Mods.currentModDirectory = song.folder;
 						var slug:String = Paths.formatToSongPath(song.songName);
 
@@ -533,7 +560,6 @@ class FreeplayState extends MusicBeatState
 				}
 			}
 
-			// Highlight active slot
 			var localIdx:Int = curSelected % PAGE_SIZE;
 			for (i in 0...PAGE_SIZE)
 			{
@@ -611,7 +637,6 @@ class FreeplayState extends MusicBeatState
 		var leftX:Float = 44;
 		var rowY:Float = activeSlot.baseY - 6;
 
-		// Fade & slide neighboring cards away
 		for (i in 0...PAGE_SIZE)
 		{
 			var slot = gridSlots[i];
@@ -637,7 +662,6 @@ class FreeplayState extends MusicBeatState
 			}
 		}
 
-		// Slide half-vinyl disc out from behind the right edge of the active card
 		vinylDisc.visible = true;
 		vinylDisc.alpha = 1;
 		vinylDisc.setPosition(leftX + 120, rowY + 28);
@@ -715,7 +739,6 @@ class FreeplayState extends MusicBeatState
 		scoreText.text = Std.string(lerpScore);
 		ratingText.text = "ACCURACY: " + ratingSplit.join('.') + "%";
 
-		// Spin the 90s vinyl disc while listening
 		if (player != null && player.playingMusic)
 		{
 			wasPlayingMusic = true;
@@ -731,7 +754,6 @@ class FreeplayState extends MusicBeatState
 			stopVinylShowcase();
 		}
 
-		// Toggle Library / Classic View via TAB or clicking the 3-bar button
 		if (FlxG.keys.justPressed.TAB || (FlxG.mouse.overlaps(toggleBg) && FlxG.mouse.justPressed))
 		{
 			FlxG.sound.play(Paths.sound('scrollMenu'));
@@ -739,7 +761,6 @@ class FreeplayState extends MusicBeatState
 			applyViewMode();
 		}
 
-		// Navigation
 		var shiftMult:Int = FlxG.keys.pressed.SHIFT ? 3 : 1;
 		if (songs.length > 1)
 		{
@@ -784,7 +805,6 @@ class FreeplayState extends MusicBeatState
 			}
 		}
 
-		// Difficulty controls
 		if (isLibraryMode)
 		{
 			if (FlxG.keys.justPressed.Q) changeDiff(-1);
@@ -796,7 +816,6 @@ class FreeplayState extends MusicBeatState
 			if (controls.UI_RIGHT_P) changeDiff(1);
 		}
 
-		// Mouse clicks on difficulty arrows
 		if (FlxG.mouse.justPressed)
 		{
 			if (FlxG.mouse.overlaps(diffLeftArrow))
@@ -805,7 +824,6 @@ class FreeplayState extends MusicBeatState
 				changeDiff(1);
 		}
 
-		// Mouse hover & click on cards/rows
 		if (isLibraryMode)
 		{
 			var startIdx:Int = curPage * PAGE_SIZE;
