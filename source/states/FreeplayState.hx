@@ -90,6 +90,9 @@ class FreeplayState extends MusicBeatState
 	var player:MusicPlayer;
 	var instPlaying:Int = -1;
 	public static var vocals:FlxSound = null;
+	public static var opponentVocals:FlxSound = null;
+	public var bottomText:FlxText;
+	public var bottomString:String;
 	var holdTime:Float = 0;
 
 	var missingTextBG:FlxSprite;
@@ -379,6 +382,8 @@ class FreeplayState extends MusicBeatState
 		diffHintText.borderSize = 2;
 		diffHintText.scrollFactor.set(0, 0);
 		add(diffHintText);
+		bottomText = diffHintText;
+		bottomString = "[Q / E] DIFFICULTY";
 
 		// 7. Bottom Controls Bar
 		var bottomBg:FlxSprite = new FlxSprite(0, FlxG.height - 34).makeGraphic(FlxG.width, 34, COL_SHADOW);
@@ -457,7 +462,7 @@ class FreeplayState extends MusicBeatState
 		if (isLibraryMode)
 		{
 			var newPage:Int = Std.int(curSelected / PAGE_SIZE);
-			var totalPages:Int = Math.max(1, Math.ceil(songs.length / PAGE_SIZE));
+			var totalPages:Int = Std.int(Math.max(1, Math.ceil(songs.length / PAGE_SIZE)));
 			pageText.text = "PAGE " + (newPage + 1) + "/" + totalPages;
 
 			if (newPage != curPage)
@@ -938,6 +943,13 @@ class FreeplayState extends MusicBeatState
 			vocals.destroy();
 		}
 		vocals = null;
+
+		if (opponentVocals != null)
+		{
+			opponentVocals.stop();
+			opponentVocals.destroy();
+		}
+		opponentVocals = null;
 	}
 
 	function changeDiff(change:Int = 0)
