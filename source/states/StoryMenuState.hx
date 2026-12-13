@@ -233,7 +233,7 @@ class StoryMenuState extends MusicBeatState
 		for (i in 0...WeekData.weeksList.length)
 		{
 			var weekFile:WeekData = WeekData.weeksLoaded.get(WeekData.weeksList[i]);
-			if (!PlayableChar.isWeekAllowed(weekFile.folder)) continue;
+			if (!PlayableChar.isWeekAllowed(weekFile.folder, weekFile.fileName)) continue;
 			var isLocked:Bool = weekIsLocked(WeekData.weeksList[i]);
 			if (!isLocked || !weekFile.hiddenUntilUnlocked)
 			{
@@ -342,7 +342,7 @@ class StoryMenuState extends MusicBeatState
 
 		FlxG.camera.zoom = FlxMath.lerp(1, FlxG.camera.zoom, Math.exp(-elapsed * 10));
 
-		if (!movedBack && !selectedWeek)
+		if (!movedBack && !selectedWeek && loadedWeeks.length > 0)
 		{
 			var upP = controls.UI_UP_P;
 			var downP = controls.UI_DOWN_P;
@@ -436,6 +436,7 @@ class StoryMenuState extends MusicBeatState
 
 	function selectWeek()
 	{
+		if (loadedWeeks.length == 0) return;
 		if (!weekIsLocked(loadedWeeks[curWeek].fileName))
 		{
 			var songArray:Array<String> = [];
@@ -491,6 +492,7 @@ class StoryMenuState extends MusicBeatState
 	var tweenDifficulty:FlxTween;
 	function changeDifficulty(change:Int = 0):Void
 	{
+		if (loadedWeeks.length == 0) return;
 		curDifficulty += change;
 
 		if (curDifficulty < 0)
@@ -525,6 +527,7 @@ class StoryMenuState extends MusicBeatState
 
 	function changeWeek(change:Int = 0):Void
 	{
+		if (loadedWeeks.length == 0) return;
 		curWeek += change;
 
 		if (curWeek >= loadedWeeks.length)
