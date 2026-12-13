@@ -3,8 +3,7 @@ package states;
 import backend.PlayableChar;
 import backend.PlayableChar.PlayableCharData;
 
-import flixel.addons.display.FlxBackdrop;
-import flixel.addons.display.FlxGridOverlay;
+import openfl.geom.Rectangle;
 import flixel.math.FlxMath;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
@@ -27,7 +26,7 @@ class MainMenuState extends MusicBeatState
 	static inline var COL_CYAN:Int     = 0xFF00F0FF;
 	static inline var COL_YELLOW:Int   = 0xFFFFE600;
 	static inline var COL_DARK:Int     = 0xFF160B28;
-	static inline var COL_DOOR:Int     = 0xFF1E1333;
+	static inline var COL_DOOR:Int     = 0xFF222730;
 
 	var optionShit:Array<String> = ['story_mode', 'freeplay', 'options', 'mods'];
 	var optionLabels:Array<String> = ['STORY', 'FREEPLAY', 'OPTIONS', 'MODS'];
@@ -56,7 +55,6 @@ class MainMenuState extends MusicBeatState
 	var doorStripeL:FlxSprite;
 	var doorStripeR:FlxSprite;
 
-	var checkerBg:FlxBackdrop;
 	var selectedSomethin:Bool = false;
 
 	override function create()
@@ -73,14 +71,21 @@ class MainMenuState extends MusicBeatState
 
 		var aa:Bool = ClientPrefs.data.antialiasing;
 
-		// 1. Arcade Checkerboard Background
+		// 1. Lightweight Single-Sprite Checkerboard Background (60 FPS)
 		var bgSolid = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, COL_BG_1);
+		var tileSize:Int = 48;
+		var cols:Int = Math.ceil(FlxG.width / tileSize);
+		var rows:Int = Math.ceil(FlxG.height / tileSize);
+		for (r in 0...rows)
+		{
+			for (c in 0...cols)
+			{
+				if ((r + c) % 2 == 0)
+					bgSolid.pixels.fillRect(new Rectangle(c * tileSize, r * tileSize, tileSize, tileSize), COL_BG_2);
+			}
+		}
+		bgSolid.dirty = true;
 		add(bgSolid);
-
-		checkerBg = new FlxBackdrop(FlxGridOverlay.createGrid(64, 64, 128, 128, true, COL_BG_2, 0x0));
-		checkerBg.velocity.set(26, 26);
-		checkerBg.antialiasing = aa;
-		add(checkerBg);
 
 		// Concentric corner ring accents (matching thumbnail)
 		var ringTop = new FlxSprite(520, -90).makeGraphic(220, 220, 0x00000000);
@@ -115,7 +120,6 @@ class MainMenuState extends MusicBeatState
 		try
 		{
 			charShowcase = new Character(0, 0, activeChar.character, true);
-			charShowcase.flipX = !charShowcase.flipX;
 			var scale:Float = Math.min(1.12, 430 / Math.max(1, charShowcase.height));
 			charShowcase.scale.set(scale, scale);
 			charShowcase.updateHitbox();
@@ -154,20 +158,20 @@ class MainMenuState extends MusicBeatState
 		// 3. Top-Left "MAIN MENU" Tilted Header (matching thumbnail)
 		var titleShadow = new FlxSprite(76, 46).makeGraphic(480, 74, FlxColor.WHITE);
 		titleShadow.color = COL_PINK;
-		titleShadow.angle = 3.0;
+		titleShadow.angle = -2.5;
 		titleShadow.antialiasing = aa;
 		add(titleShadow);
 
 		var titleBg = new FlxSprite(68, 38).makeGraphic(480, 74, FlxColor.WHITE);
 		titleBg.color = COL_PURPLE;
-		titleBg.angle = 3.0;
+		titleBg.angle = -2.5;
 		titleBg.antialiasing = aa;
 		add(titleBg);
 
 		var titleTxt = new FlxText(68, 52, 480, "MAIN MENU", 44);
 		titleTxt.setFormat(Paths.font("vcr.ttf"), 44, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
 		titleTxt.borderSize = 3;
-		titleTxt.angle = 3.0;
+		titleTxt.angle = -2.5;
 		titleTxt.antialiasing = aa;
 		add(titleTxt);
 
@@ -188,14 +192,14 @@ class MainMenuState extends MusicBeatState
 
 			var sh = new FlxSprite(cx + 10, cy + 10).makeGraphic(Std.int(cardW), Std.int(cardH), FlxColor.WHITE);
 			sh.color = COL_PINK;
-			sh.angle = 3.0;
+			sh.angle = -2.5;
 			sh.antialiasing = aa;
 			add(sh);
 			cardShadows.push(sh);
 
 			var bg = new FlxSprite(cx, cy).makeGraphic(Std.int(cardW), Std.int(cardH), FlxColor.WHITE);
 			bg.color = COL_PURPLE;
-			bg.angle = 3.0;
+			bg.angle = -2.5;
 			bg.antialiasing = aa;
 			add(bg);
 			cardBgs.push(bg);
@@ -203,7 +207,7 @@ class MainMenuState extends MusicBeatState
 			var txt = new FlxText(cx, cy + 48, cardW, optionLabels[i], 40);
 			txt.setFormat(Paths.font("vcr.ttf"), 40, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
 			txt.borderSize = 3;
-			txt.angle = 3.0;
+			txt.angle = -2.5;
 			txt.antialiasing = aa;
 			add(txt);
 			cardTexts.push(txt);
@@ -212,38 +216,38 @@ class MainMenuState extends MusicBeatState
 		// 5. Bottom Pills: CREDITS & EDITORS [7]
 		creditsShadow = new FlxSprite(76, 540).makeGraphic(210, 52, FlxColor.WHITE);
 		creditsShadow.color = COL_CYAN;
-		creditsShadow.angle = 2.0;
+		creditsShadow.angle = -2.0;
 		creditsShadow.antialiasing = aa;
 		add(creditsShadow);
 
 		creditsBg = new FlxSprite(70, 534).makeGraphic(210, 52, FlxColor.WHITE);
 		creditsBg.color = COL_PURPLE;
-		creditsBg.angle = 2.0;
+		creditsBg.angle = -2.0;
 		creditsBg.antialiasing = aa;
 		add(creditsBg);
 
 		var credTxt = new FlxText(70, 546, 210, "CREDITS", 24);
 		credTxt.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_DARK);
 		credTxt.borderSize = 2;
-		credTxt.angle = 2.0;
+		credTxt.angle = -2.0;
 		credTxt.antialiasing = aa;
 		add(credTxt);
 
 		editorsShadow = new FlxSprite(308, 540).makeGraphic(230, 52, FlxColor.WHITE);
 		editorsShadow.color = COL_YELLOW;
-		editorsShadow.angle = 2.0;
+		editorsShadow.angle = -2.0;
 		editorsShadow.antialiasing = aa;
 		add(editorsShadow);
 
 		editorsBg = new FlxSprite(302, 534).makeGraphic(230, 52, FlxColor.WHITE);
 		editorsBg.color = COL_DARK;
-		editorsBg.angle = 2.0;
+		editorsBg.angle = -2.0;
 		editorsBg.antialiasing = aa;
 		add(editorsBg);
 
 		var edTxt = new FlxText(302, 546, 230, "EDITORS [7]", 22);
 		edTxt.setFormat(Paths.font("vcr.ttf"), 22, COL_YELLOW, CENTER);
-		edTxt.angle = 2.0;
+		edTxt.angle = -2.0;
 		edTxt.antialiasing = aa;
 		add(edTxt);
 
@@ -256,12 +260,12 @@ class MainMenuState extends MusicBeatState
 		// 6. Cinematic Lab Doors (hidden offscreen until entering Lab)
 		doorLeft = new FlxSprite(-FlxG.width / 2 - 20, 0).makeGraphic(Std.int(FlxG.width / 2) + 4, FlxG.height, COL_DOOR);
 		add(doorLeft);
-		doorStripeL = new FlxSprite(-20, 0).makeGraphic(10, FlxG.height, COL_CYAN);
+		doorStripeL = new FlxSprite(-20, 0).makeGraphic(10, FlxG.height, COL_YELLOW);
 		add(doorStripeL);
 
 		doorRight = new FlxSprite(FlxG.width + 20, 0).makeGraphic(Std.int(FlxG.width / 2) + 4, FlxG.height, COL_DOOR);
 		add(doorRight);
-		doorStripeR = new FlxSprite(FlxG.width + 20, 0).makeGraphic(10, FlxG.height, COL_PINK);
+		doorStripeR = new FlxSprite(FlxG.width + 20, 0).makeGraphic(10, FlxG.height, COL_CYAN);
 		add(doorStripeR);
 
 		changeItem(0);
@@ -328,6 +332,7 @@ class MainMenuState extends MusicBeatState
 				{
 					selectedSomethin = true;
 					FlxG.sound.play(Paths.sound('confirmMenu'));
+					Mods.loadTopMod();
 					MusicBeatState.switchState(new MasterEditorMenu());
 					return;
 				}
@@ -367,7 +372,8 @@ class MainMenuState extends MusicBeatState
 			else if (controls.justPressed('debug_1'))
 			{
 				selectedSomethin = true;
-				MusicBeatState.switchState(new MasterEditorMenu());
+				Mods.loadTopMod();
+					MusicBeatState.switchState(new MasterEditorMenu());
 			}
 			#end
 		}
@@ -407,9 +413,11 @@ class MainMenuState extends MusicBeatState
 		FlxG.sound.play(Paths.sound('confirmMenu'));
 
 		var daChoice:String = optionShit[curSelected];
-		FlxTween.tween(cardBgs[curSelected], {alpha: 0.4}, 0.12, {type: FlxTweenType.PINGPONG});
+		cardBgs[curSelected].color = COL_YELLOW;
+		FlxTween.tween(cardBgs[curSelected].scale, {x: 1.12, y: 1.12}, 0.16, {ease: FlxEase.backOut});
+		FlxTween.tween(cardTexts[curSelected].scale, {x: 1.12, y: 1.12}, 0.16, {ease: FlxEase.backOut});
 
-		new FlxTimer().start(0.35, function(_)
+		new FlxTimer().start(0.22, function(_)
 		{
 			switch (daChoice)
 			{
