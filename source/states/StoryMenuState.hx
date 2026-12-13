@@ -16,7 +16,7 @@ import flixel.tweens.FlxTween;
 import objects.MenuItem;
 import objects.MenuCharacter;
 
-import substates.GameplayChangersSubstate;
+import options.GameplayChangersSubstate;
 import substates.ResetScoreSubState;
 
 class StoryMenuState extends MusicBeatState
@@ -598,6 +598,9 @@ class StoryMenuState extends MusicBeatState
 		super.beatHit();
 		FlxG.camera.zoom = 1.015;
 		for (char in grpWeekCharacters.members)
-			char.dance();
+		{
+			if (char.character != '' && char.animation.getByName('idle') != null && (char.animation.curAnim == null || char.animation.curAnim.name != 'confirm'))
+				char.animation.play('idle', true);
+		}
 	}
 }
