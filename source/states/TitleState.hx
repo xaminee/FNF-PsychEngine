@@ -100,17 +100,7 @@ class TitleState extends MusicBeatState
 			}
 		}
 
-		if (FlxG.initialized)
-		{
-			startIntro();
-		}
-		else
-		{
-			new FlxTimer().start(0.5, function(_)
-			{
-				startIntro();
-			});
-		}
+		startIntro();
 	}
 
 	function startIntro():Void
