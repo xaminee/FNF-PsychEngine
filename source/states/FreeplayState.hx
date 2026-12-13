@@ -43,6 +43,8 @@ class FreeplayState extends MusicBeatState
 	var diffLeftArrow:FlxText;
 	var diffRightArrow:FlxText;
 	var pageText:FlxText;
+	var backBtnShadow:FlxSprite;
+	var backBtnBg:FlxSprite;
 
 	var lerpScore:Int = 0;
 	var lerpRating:Float = 0;
@@ -135,7 +137,7 @@ class FreeplayState extends MusicBeatState
 		for (i in 0...WeekData.weeksList.length)
 		{
 			var leWeek:WeekData = WeekData.weeksLoaded.get(WeekData.weeksList[i]);
-			if (!PlayableChar.isWeekAllowed(leWeek.folder)) continue;
+			if (!PlayableChar.isWeekAllowed(leWeek.folder, leWeek.fileName)) continue;
 			if (weekIsLocked(WeekData.weeksList[i])) continue;
 
 			WeekData.setDirectoryFromWeek(leWeek);
@@ -330,9 +332,10 @@ class FreeplayState extends MusicBeatState
 			add(bgRow);
 
 			var icon:HealthIcon = new HealthIcon('bf', false);
-			icon.scale.set(0.42, 0.42);
+			icon.setGraphicSize(50, 50);
 			icon.updateHitbox();
-			icon.setPosition(52, ry + 2);
+			icon.offset.set(0, 0);
+			icon.setPosition(52, ry + 7);
 			icon.scrollFactor.set(0, 0);
 			add(icon);
 
@@ -414,6 +417,27 @@ class FreeplayState extends MusicBeatState
 		add(diffHintText);
 		bottomText = diffHintText;
 		bottomString = "[Q / E] DIFFICULTY";
+
+		// Top-Right < BACK Button
+		backBtnShadow = new FlxSprite(FlxG.width - 164, 28).makeGraphic(140, 46, COL_PINK);
+		backBtnShadow.angle = -2;
+		backBtnShadow.antialiasing = aa;
+		backBtnShadow.scrollFactor.set(0, 0);
+		add(backBtnShadow);
+
+		backBtnBg = new FlxSprite(FlxG.width - 170, 22).makeGraphic(140, 46, COL_PURPLE);
+		backBtnBg.angle = -2;
+		backBtnBg.antialiasing = aa;
+		backBtnBg.scrollFactor.set(0, 0);
+		add(backBtnBg);
+
+		var backBtnTxt:FlxText = new FlxText(FlxG.width - 170, 31, 140, "< BACK", 22);
+		backBtnTxt.setFormat(Paths.font("vcr.ttf"), 22, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
+		backBtnTxt.borderSize = 2;
+		backBtnTxt.angle = -2;
+		backBtnTxt.antialiasing = aa;
+		backBtnTxt.scrollFactor.set(0, 0);
+		add(backBtnTxt);
 
 		// 7. Bottom Controls Bar
 		var bottomBg:FlxSprite = new FlxSprite(0, FlxG.height - 34).makeGraphic(FlxG.width, 34, COL_SHADOW);
@@ -604,9 +628,10 @@ class FreeplayState extends MusicBeatState
 
 					Mods.currentModDirectory = song.folder;
 					row.icon.changeIcon(song.songCharacter);
-					row.icon.scale.set(isSel ? 0.46 : 0.4, isSel ? 0.46 : 0.4);
+					row.icon.setGraphicSize(isSel ? 54 : 48, isSel ? 54 : 48);
 					row.icon.updateHitbox();
-					row.icon.setPosition(isSel ? 60 : 52, row.baseY + 2);
+					row.icon.offset.set(0, 0);
+					row.icon.setPosition(isSel ? 58 : 52, row.baseY + (isSel ? 5 : 8));
 
 					row.title.text = song.songName;
 					row.title.x = isSel ? 148 : 138;
@@ -667,6 +692,19 @@ class FreeplayState extends MusicBeatState
 		vinylDisc.setPosition(leftX + 120, rowY + 28);
 		FlxTween.cancelTweensOf(vinylDisc);
 		FlxTween.tween(vinylDisc, {x: leftX + 215}, 0.38, {ease: FlxEase.backOut});
+	}
+
+	function stopPreviewMusic()
+	{
+		destroyFreeplayVocals();
+		if (player != null)
+		{
+			player.playingMusic = false;
+			player.switchPlayMusic();
+		}
+		instPlaying = -1;
+		FlxG.sound.playMusic(Paths.music('freakyMenu'), 0.7);
+		stopVinylShowcase();
 	}
 
 	function stopVinylShowcase()
@@ -739,11 +777,26 @@ class FreeplayState extends MusicBeatState
 		scoreText.text = Std.string(lerpScore);
 		ratingText.text = "ACCURACY: " + ratingSplit.join('.') + "%";
 
+		if (FlxG.mouse.justPressed && FlxG.mouse.overlaps(backBtnBg))
+		{
+			stopPreviewMusic();
+			persistentUpdate = false;
+			FlxG.sound.play(Paths.sound('cancelMenu'));
+			MusicBeatState.switchState(new MainMenuState());
+			return;
+		}
+
 		if (player != null && player.playingMusic)
 		{
 			wasPlayingMusic = true;
 			if (vinylDisc != null && vinylDisc.visible)
 				vinylDisc.angle += 110 * elapsed;
+
+			if (controls.BACK || FlxG.keys.justPressed.ESCAPE || FlxG.mouse.justPressedRight)
+			{
+				stopPreviewMusic();
+				return;
+			}
 
 			super.update(elapsed);
 			return;
@@ -889,19 +942,23 @@ class FreeplayState extends MusicBeatState
 				destroyFreeplayVocals();
 				FlxG.sound.music.volume = 0;
 				Mods.currentModDirectory = songs[curSelected].folder;
-				var poop:String = Highscore.formatSong(songs[curSelected].songName.toLowerCase(), curDifficulty);
-				PlayState.SONG = Song.loadFromJson(poop, songs[curSelected].songName.toLowerCase());
-				if (PlayState.SONG.needsVoices)
-					vocals = new FlxSound().loadEmbedded(Paths.voices(PlayState.SONG.song));
-				else
-					vocals = new FlxSound();
-
-				FlxG.sound.list.add(vocals);
+				var songLower:String = Paths.formatToSongPath(songs[curSelected].songName);
+				var poop:String = Highscore.formatSong(songLower, curDifficulty);
+				PlayState.SONG = Song.loadFromJson(poop, songLower);
 				FlxG.sound.playMusic(Paths.inst(PlayState.SONG.song), 0.7);
-				vocals.play();
-				vocals.persist = true;
-				vocals.looped = true;
-				vocals.volume = 0.7;
+				if (PlayState.SONG.needsVoices)
+				{
+					var vocSound = Paths.voices(PlayState.SONG.song);
+					vocals = new FlxSound().loadEmbedded(vocSound);
+					FlxG.sound.list.add(vocals);
+					vocals.persist = true;
+					vocals.looped = true;
+					vocals.volume = 0.7;
+					vocals.play();
+					vocals.time = FlxG.sound.music.time;
+				}
+				else
+					vocals = null;
 				instPlaying = curSelected;
 				player.playingMusic = true;
 				player.curTime = 0;
