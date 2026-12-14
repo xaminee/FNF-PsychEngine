@@ -90,6 +90,7 @@ class StageStudioState extends MusicBeatState
 
 	// UI Elements (on camHUD)
 	var stageName:String = "custom_stage";
+	var stageNameBtnTxt:FlxText;
 	var statusTxt:FlxText;
 	var zoomTxt:FlxText;
 	var propInfoTxt:FlxText;
@@ -99,6 +100,8 @@ class StageStudioState extends MusicBeatState
 	var playBtnTxt:FlxText;
 	var timelineFill:FlxSprite;
 	var timelineTxt:FlxText;
+	var stageFrame:FlxSprite;
+	var pulseTimer:Float = 0;
 
 	// Left Layer List UI
 	var layerRowBgs:Array<FlxSprite> = [];
@@ -107,7 +110,7 @@ class StageStudioState extends MusicBeatState
 	var layerScroll:Int = 0;
 
 	// Buttons (HUD)
-	var btnMap:Array<{bg:FlxSprite, cb:Void->Void}> = [];
+	var btnMap:Array<{bg:FlxSprite, baseScale:Float, cb:Void->Void}> = [];
 
 	// Image Browser Popup
 	var browserGroup:FlxGroup;
@@ -217,22 +220,32 @@ class StageStudioState extends MusicBeatState
 
 	function addButton(x:Float, y:Float, w:Int, h:Int, label:String, bgCol:Int, txtCol:Int, cb:Void->Void, ?txtSize:Int = 15):FlxSprite
 	{
-		var bg = new FlxSprite(x, y).makeGraphic(w, h, FlxColor.WHITE);
-		bg.color = bgCol;
+		var bg = new FlxSprite(x, y).makeGraphic(w, h, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(bg, 0, 0, w, h, 10, 10, bgCol, {thickness: 1.5, color: 0x44FFFFFF});
 		bg.cameras = [camHUD];
 		add(bg);
 
-		var txt = new FlxText(x, y + (h - txtSize) * 0.5 - 2, w, label, txtSize);
-		txt.setFormat(Paths.font("vcr.ttf"), txtSize, txtCol, CENTER);
-		txt.cameras = [camHUD];
-		add(txt);
+		if (label != "")
+		{
+			var txt = new FlxText(x, y + (h - txtSize) * 0.5 - 1, w, label, txtSize);
+			txt.setFormat(Paths.font("vcr.ttf"), txtSize, txtCol, CENTER);
+			txt.cameras = [camHUD];
+			add(txt);
+		}
 
-		btnMap.push({bg: bg, cb: cb});
+		btnMap.push({bg: bg, baseScale: 1.0, cb: cb});
 		return bg;
 	}
 
 	function buildHUD():Void
 	{
+		// Sleek border around the Stage Viewport (drawn WHITE so .color tints cleanly!)
+		stageFrame = new FlxSprite(222, 50).makeGraphic(816, 544, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(stageFrame, 0, 0, 816, 544, 12, 12, 0x00000000, {thickness: 3, color: FlxColor.WHITE});
+		stageFrame.color = COL_BORDER;
+		stageFrame.cameras = [camHUD];
+		add(stageFrame);
+
 		// Top Header Bar
 		var topBar = new FlxSprite(0, 0).makeGraphic(FlxG.width, 50, COL_PANEL);
 		topBar.cameras = [camHUD];
@@ -264,7 +277,8 @@ class StageStudioState extends MusicBeatState
 		for (i in 0...MAX_VISIBLE_LAYERS)
 		{
 			var ry:Float = 92 + i * 44;
-			var rBg = new FlxSprite(10, ry).makeGraphic(202, 38, FlxColor.WHITE);
+			var rBg = new FlxSprite(10, ry).makeGraphic(202, 38, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawRoundRect(rBg, 0, 0, 202, 38, 8, 8, FlxColor.WHITE, {thickness: 1, color: 0x33FFFFFF});
 			rBg.color = COL_CARD;
 			rBg.cameras = [camHUD];
 			add(rBg);
@@ -330,8 +344,9 @@ class StageStudioState extends MusicBeatState
 		}
 
 		// Viewport Zoom Pill (bottom-right of camStage)
-		var zoomBg = new FlxSprite(856, 544).makeGraphic(170, 38, COL_PANEL);
-		zoomBg.alpha = 0.9;
+		var zoomBg = new FlxSprite(856, 544).makeGraphic(170, 38, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(zoomBg, 0, 0, 170, 38, 10, 10, COL_PANEL, {thickness: 1.5, color: COL_BORDER});
+		zoomBg.alpha = 0.92;
 		zoomBg.cameras = [camHUD];
 		add(zoomBg);
 
@@ -353,8 +368,8 @@ class StageStudioState extends MusicBeatState
 		recHdr.cameras = [camHUD];
 		add(recHdr);
 
-		recBtnBg = new FlxSprite(18, 634).makeGraphic(110, 66, FlxColor.WHITE);
-		recBtnBg.color = COL_RED;
+		recBtnBg = new FlxSprite(18, 634).makeGraphic(110, 66, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(recBtnBg, 0, 0, 110, 66, 12, 12, COL_RED, {thickness: 1.5, color: 0x55FFFFFF});
 		recBtnBg.cameras = [camHUD];
 		add(recBtnBg);
 
@@ -362,10 +377,10 @@ class StageStudioState extends MusicBeatState
 		recBtnTxt.setFormat(Paths.font("vcr.ttf"), 22, FlxColor.WHITE, CENTER);
 		recBtnTxt.cameras = [camHUD];
 		add(recBtnTxt);
-		btnMap.push({bg: recBtnBg, cb: toggleRecord});
+		btnMap.push({bg: recBtnBg, baseScale: 1.0, cb: toggleRecord});
 
-		playBtnBg = new FlxSprite(140, 634).makeGraphic(110, 66, FlxColor.WHITE);
-		playBtnBg.color = COL_CARD;
+		playBtnBg = new FlxSprite(140, 634).makeGraphic(110, 66, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(playBtnBg, 0, 0, 110, 66, 12, 12, COL_CARD, {thickness: 1.5, color: 0x44FFFFFF});
 		playBtnBg.cameras = [camHUD];
 		add(playBtnBg);
 
@@ -373,17 +388,18 @@ class StageStudioState extends MusicBeatState
 		playBtnTxt.setFormat(Paths.font("vcr.ttf"), 20, COL_GREEN, CENTER);
 		playBtnTxt.cameras = [camHUD];
 		add(playBtnTxt);
-		btnMap.push({bg: playBtnBg, cb: togglePlayback});
+		btnMap.push({bg: playBtnBg, baseScale: 1.0, cb: togglePlayback});
 
 		addButton(262, 634, 110, 66, "CLEAR REC", COL_CARD, COL_YELLOW, clearRecording, 15);
 
 		// Timeline Track
-		var tlBg = new FlxSprite(390, 646).makeGraphic(630, 42, COL_BG);
+		var tlBg = new FlxSprite(390, 646).makeGraphic(630, 42, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(tlBg, 0, 0, 630, 42, 10, 10, COL_BG, {thickness: 1.5, color: COL_BORDER});
 		tlBg.cameras = [camHUD];
 		add(tlBg);
 
-		timelineFill = new FlxSprite(390, 646).makeGraphic(630, 42, FlxColor.WHITE);
-		timelineFill.color = COL_PURPLE;
+		timelineFill = new FlxSprite(390, 646).makeGraphic(630, 42, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(timelineFill, 0, 0, 630, 42, 10, 10, COL_PURPLE);
 		timelineFill.origin.x = 0;
 		timelineFill.scale.x = 0;
 		timelineFill.cameras = [camHUD];
@@ -394,7 +410,11 @@ class StageStudioState extends MusicBeatState
 		timelineTxt.cameras = [camHUD];
 		add(timelineTxt);
 
-		addButton(1040, 634, 224, 66, "STAGE: " + stageName, COL_CARD, COL_CYAN, cycleStageName, 15);
+		addButton(1040, 634, 224, 66, "", COL_CARD, COL_CYAN, cycleStageName, 15);
+		stageNameBtnTxt = new FlxText(1040, 659, 224, "STAGE: " + stageName, 15);
+		stageNameBtnTxt.setFormat(Paths.font("vcr.ttf"), 15, COL_CYAN, CENTER);
+		stageNameBtnTxt.cameras = [camHUD];
+		add(stageNameBtnTxt);
 	}
 
 	function scanAvailableImages():Void
@@ -426,7 +446,6 @@ class StageStudioState extends MusicBeatState
 			var subRel:String = (rel == '') ? entry : (rel + '/' + entry);
 			if (FileSystem.isDirectory(full))
 			{
-				// Skip character/ui/note folders to keep list clean
 				var low = entry.toLowerCase();
 				if (low != 'characters' && low != 'icons' && low != 'pixelui')
 					scanDirRecursive(base, subRel);
@@ -450,7 +469,8 @@ class StageStudioState extends MusicBeatState
 		var dim = new FlxSprite(0, 0).makeGraphic(FlxG.width, FlxG.height, 0xBB000000);
 		browserGroup.add(dim);
 
-		var box = new FlxSprite(320, 80).makeGraphic(640, 560, COL_PANEL);
+		var box = new FlxSprite(320, 80).makeGraphic(640, 560, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(box, 0, 0, 640, 560, 14, 14, COL_PANEL, {thickness: 2, color: COL_CYAN});
 		browserGroup.add(box);
 
 		var hdr = new FlxText(340, 96, 600, "PICK IMAGE FROM ASSETS / MODS (MOUSE WHEEL SCROLL)", 18);
@@ -460,8 +480,8 @@ class StageStudioState extends MusicBeatState
 		for (i in 0...BROWSER_ROWS)
 		{
 			var ry:Float = 136 + i * 42;
-			var bg = new FlxSprite(344, ry).makeGraphic(592, 36, FlxColor.WHITE);
-			bg.color = COL_CARD;
+			var bg = new FlxSprite(344, ry).makeGraphic(592, 36, FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawRoundRect(bg, 0, 0, 592, 36, 8, 8, COL_CARD);
 			browserGroup.add(bg);
 			browserRowBgs.push(bg);
 
@@ -623,7 +643,6 @@ class StageStudioState extends MusicBeatState
 		propSprites[selectedIdx] = propSprites[target];
 		propSprites[target] = tmpS;
 
-		// Rebuild stage groups in new order
 		backLayer.clear();
 		frontLayer.clear();
 		for (i in 0...propsData.length)
@@ -767,6 +786,8 @@ class StageStudioState extends MusicBeatState
 		var names = ["custom_stage", "burning_stage", "lab_stage", "purple_stage"];
 		var idx = (names.indexOf(stageName) + 1) % names.length;
 		stageName = names[idx];
+		if (stageNameBtnTxt != null)
+			stageNameBtnTxt.text = "STAGE: " + stageName;
 		statusTxt.text = "STAGE NAME SET TO: " + stageName;
 	}
 
@@ -777,7 +798,6 @@ class StageStudioState extends MusicBeatState
 		if (!FileSystem.exists('mods')) FileSystem.createDirectory('mods');
 		if (!FileSystem.exists(stagesDir)) FileSystem.createDirectory(stagesDir);
 
-		// 1. Valid Psych Engine 1.0.4 Stage JSON
 		var stageJson = {
 			directory: "",
 			defaultZoom: 0.9,
@@ -789,7 +809,6 @@ class StageStudioState extends MusicBeatState
 		};
 		File.saveContent('$stagesDir/$stageName.json', Json.stringify(stageJson, "\t"));
 
-		// 2. Auto-generated Lua script with layers, tints, alpha, flip, beatBop & recorded motion!
 		var lua:String = '-- Auto-generated by Stage Studio Beta\n';
 		lua += 'local motionTime = 0\n';
 		lua += 'local beatProps = {}\n';
@@ -867,6 +886,34 @@ class StageStudioState extends MusicBeatState
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
+
+		// Smooth Button Hover Feel
+		for (b in btnMap)
+		{
+			var hovered = FlxG.mouse.overlaps(b.bg, camHUD);
+			var targetScale = hovered ? 1.05 : 1.0;
+			b.bg.scale.x = FlxMath.lerp(b.bg.scale.x, targetScale, elapsed * 14);
+			b.bg.scale.y = FlxMath.lerp(b.bg.scale.y, targetScale, elapsed * 14);
+			b.bg.alpha = hovered ? 1.0 : 0.9;
+		}
+
+		// Live Recording / Playback Frame Pulse
+		pulseTimer += elapsed * 5;
+		if (isRecording)
+		{
+			stageFrame.color = COL_RED;
+			stageFrame.alpha = 0.6 + Math.sin(pulseTimer) * 0.4;
+		}
+		else if (isPlaying)
+		{
+			stageFrame.color = COL_GREEN;
+			stageFrame.alpha = 0.7 + Math.sin(pulseTimer) * 0.3;
+		}
+		else
+		{
+			stageFrame.color = COL_BORDER;
+			stageFrame.alpha = 1.0;
+		}
 
 		// Handle Image Browser popup
 		if (browserOpen)
