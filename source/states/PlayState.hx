@@ -1936,7 +1936,7 @@ class PlayState extends MusicBeatState
 		#end
 	}
 
-	function openChartEditor()
+	public function openChartEditor()
 	{
 		canResync = false;
 		FlxG.camera.followLerp = 0;
@@ -2108,7 +2108,7 @@ class PlayState extends MusicBeatState
 
 			case 'Play Animation':
 				//trace('Anim to play: ' + value1);
-				var char:Character = dad;
+				var char:Character = playAsOpponent ? boyfriend : dad;
 				switch(value2.toLowerCase().trim()) {
 					case 'bf' | 'boyfriend':
 						char = boyfriend;
@@ -2392,6 +2392,31 @@ class PlayState extends MusicBeatState
 		}
 	}
 
+
+	public var playAsOpponent:Bool = false;
+	public var firstNoteHit:Bool = false;
+
+	public function togglePlayAsOpponent():Bool
+	{
+		if (firstNoteHit) return false;
+		playAsOpponent = !playAsOpponent;
+
+		for (note in notes)
+		{
+			if (note != null) note.mustPress = !note.mustPress;
+		}
+		for (note in unspawnNotes)
+		{
+			if (note != null) note.mustPress = !note.mustPress;
+		}
+		for (i in 0...Std.int(Math.min(playerStrums.length, opponentStrums.length)))
+		{
+			var tmpX:Float = playerStrums.members[i].x;
+			playerStrums.members[i].x = opponentStrums.members[i].x;
+			opponentStrums.members[i].x = tmpX;
+		}
+		return true;
+	}
 
 	public var transitioning = false;
 	public function endSong()
@@ -2978,6 +3003,7 @@ class PlayState extends MusicBeatState
 
 	function opponentNoteHit(note:Note):Void
 	{
+		firstNoteHit = true;
 		var result:Dynamic = callOnLuas('opponentNoteHitPre', [notes.members.indexOf(note), Math.abs(note.noteData), note.noteType, note.isSustainNote]);
 		if(result != LuaUtils.Function_Stop && result != LuaUtils.Function_StopHScript && result != LuaUtils.Function_StopAll) result = callOnHScript('opponentNoteHitPre', [note]);
 
@@ -3027,6 +3053,7 @@ class PlayState extends MusicBeatState
 	public function goodNoteHit(note:Note):Void
 	{
 		if(note.wasGoodHit) return;
+		firstNoteHit = true;
 		if(cpuControlled && note.ignoreNote) return;
 
 		var isSus:Bool = note.isSustainNote; //GET OUT OF MY HEAD, GET OUT OF MY HEAD, GET OUT OF MY HEAD
@@ -3049,7 +3076,7 @@ class PlayState extends MusicBeatState
 			{
 				var animToPlay:String = singAnimations[Std.int(Math.abs(Math.min(singAnimations.length-1, note.noteData)))] + note.animSuffix;
 
-				var char:Character = boyfriend;
+				var char:Character = playAsOpponent ? dad : boyfriend;
 				var animCheck:String = 'hey';
 				if(note.gfNote)
 				{
