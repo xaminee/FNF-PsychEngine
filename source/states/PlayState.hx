@@ -177,6 +177,7 @@ class PlayState extends MusicBeatState
 	public var combo:Int = 0;
 
 	public var healthBar:Bar;
+	public var sparkingBar:objects.SparkingHealthBar;
 	public var timeBar:Bar;
 	var songPercent:Float = 0;
 
@@ -530,25 +531,34 @@ class PlayState extends MusicBeatState
 		healthBar.screenCenter(X);
 		healthBar.leftToRight = false;
 		healthBar.scrollFactor.set();
-		healthBar.visible = !ClientPrefs.data.hideHud;
+		healthBar.visible = false;
 		healthBar.alpha = ClientPrefs.data.healthBarAlpha;
 		reloadHealthBarColors();
 		uiGroup.add(healthBar);
 
 		iconP1 = new HealthIcon(boyfriend.healthIcon, true);
+		iconP1.scale.set(0.54, 0.54);
+		iconP1.updateHitbox();
 		iconP1.y = healthBar.y - 75;
 		iconP1.visible = !ClientPrefs.data.hideHud;
 		iconP1.alpha = ClientPrefs.data.healthBarAlpha;
-		uiGroup.add(iconP1);
 
 		iconP2 = new HealthIcon(dad.healthIcon, false);
+		iconP2.scale.set(0.54, 0.54);
+		iconP2.updateHitbox();
 		iconP2.y = healthBar.y - 75;
 		iconP2.visible = !ClientPrefs.data.hideHud;
 		iconP2.alpha = ClientPrefs.data.healthBarAlpha;
+
+		sparkingBar = new objects.SparkingHealthBar((FlxG.width - 580) * 0.5, ClientPrefs.data.downScroll ? 54 : FlxG.height - 96, iconP1, iconP2);
+		sparkingBar.visible = !ClientPrefs.data.hideHud;
+		sparkingBar.alpha = ClientPrefs.data.healthBarAlpha;
+		uiGroup.add(sparkingBar);
+		uiGroup.add(iconP1);
 		uiGroup.add(iconP2);
 
-		scoreTxt = new FlxText(0, healthBar.y + 40, FlxG.width, "", 20);
-		scoreTxt.setFormat(Paths.font("vcr.ttf"), 20, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		scoreTxt = new FlxText(0, sparkingBar.y + 40, FlxG.width, "", 16);
+		scoreTxt.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		scoreTxt.scrollFactor.set();
 		scoreTxt.borderSize = 1.25;
 		scoreTxt.visible = !ClientPrefs.data.hideHud;
@@ -1718,6 +1728,7 @@ class PlayState extends MusicBeatState
 
 		updateIconsScale(elapsed);
 		updateIconsPosition();
+		if (sparkingBar != null) sparkingBar.updateBar(health, combo, elapsed);
 
 		if (startedCountdown && !paused)
 		{
@@ -1872,17 +1883,19 @@ class PlayState extends MusicBeatState
 	// Health icon updaters
 	public dynamic function updateIconsScale(elapsed:Float)
 	{
-		var mult:Float = FlxMath.lerp(1, iconP1.scale.x, Math.exp(-elapsed * 9 * playbackRate));
+		var baseScale:Float = (sparkingBar != null) ? 0.54 : 1.0;
+		var mult:Float = FlxMath.lerp(baseScale, iconP1.scale.x, Math.exp(-elapsed * 9 * playbackRate));
 		iconP1.scale.set(mult, mult);
 		iconP1.updateHitbox();
 
-		var mult:Float = FlxMath.lerp(1, iconP2.scale.x, Math.exp(-elapsed * 9 * playbackRate));
+		var mult:Float = FlxMath.lerp(baseScale, iconP2.scale.x, Math.exp(-elapsed * 9 * playbackRate));
 		iconP2.scale.set(mult, mult);
 		iconP2.updateHitbox();
 	}
 
 	public dynamic function updateIconsPosition()
 	{
+		if (sparkingBar != null) return;
 		var iconOffset:Int = 26;
 		iconP1.x = healthBar.barCenter + (150 * iconP1.scale.x - 150) / 2 - iconOffset;
 		iconP2.x = healthBar.barCenter - (150 * iconP2.scale.x) / 2 - iconOffset * 2;
@@ -2602,6 +2615,16 @@ class PlayState extends MusicBeatState
 		if(!note.ratingDisabled) daRating.hits++;
 		note.rating = daRating.name;
 		score = daRating.score;
+		if (sparkingBar != null && !note.ratingDisabled)
+		{
+			var kiGain:Float = switch (daRating.name) {
+				case 'sick': 0.25;
+				case 'good': 0.10;
+				case 'bad': 0.03;
+				default: 0.0;
+			};
+			if (kiGain > 0) sparkingBar.addPlayerKi(kiGain);
+		}
 
 		if(daRating.noteSplash && !note.noteSplashData.disabled)
 			spawnNoteSplashOnNote(note);
@@ -2974,7 +2997,12 @@ class PlayState extends MusicBeatState
 		var lastCombo:Int = combo;
 		combo = 0;
 
-		health -= subtract * healthLoss;
+		var dmgMult:Float = 1.0;
+		if (sparkingBar != null) {
+			if (sparkingBar.p1Sparking) dmgMult *= 0.6;
+			if (sparkingBar.p2Sparking) dmgMult *= 1.25;
+		}
+		health -= subtract * healthLoss * dmgMult;
 		songScore -= 10;
 		if(!endingSong) songMisses++;
 		totalPlayed++;
@@ -3042,6 +3070,12 @@ class PlayState extends MusicBeatState
 		if(opponentVocals.length <= 0) vocals.volume = 1;
 		strumPlayAnim(true, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
 		note.hitByOpponent = true;
+		if (sparkingBar != null && !note.isSustainNote)
+		{
+			sparkingBar.addOpponentKi(0.18);
+			if (sparkingBar.p2Sparking && health > 0.2)
+				health -= 0.008;
+		}
 		
 		stagesFunc(function(stage:BaseStage) stage.opponentNoteHit(note));
 		var result:Dynamic = callOnLuas('opponentNoteHit', [notes.members.indexOf(note), Math.abs(note.noteData), note.noteType, note.isSustainNote]);
@@ -3125,7 +3159,8 @@ class PlayState extends MusicBeatState
 			}
 			var gainHealth:Bool = true; // prevent health gain, *if* sustains are treated as a singular note
 			if (guitarHeroSustains && note.isSustainNote) gainHealth = false;
-			if (gainHealth) health += note.hitHealth * healthGain;
+			var sparkMult:Float = (sparkingBar != null && sparkingBar.p1Sparking) ? 1.5 : 1.0;
+			if (gainHealth) health += note.hitHealth * healthGain * sparkMult;
 
 		}
 		else //Notes that count as a miss if you hit them (Hurt notes for example)
@@ -3253,8 +3288,9 @@ class PlayState extends MusicBeatState
 		if (generatedMusic)
 			notes.sort(FlxSort.byY, ClientPrefs.data.downScroll ? FlxSort.ASCENDING : FlxSort.DESCENDING);
 
-		iconP1.scale.set(1.2, 1.2);
-		iconP2.scale.set(1.2, 1.2);
+		var beatScale:Float = (sparkingBar != null) ? 0.64 : 1.2;
+		iconP1.scale.set(beatScale, beatScale);
+		iconP2.scale.set(beatScale, beatScale);
 
 		iconP1.updateHitbox();
 		iconP2.updateHitbox();
