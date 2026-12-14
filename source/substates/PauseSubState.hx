@@ -6,6 +6,7 @@ import backend.Song;
 
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.util.FlxSpriteUtil;
+import flixel.util.FlxStringUtil;
 
 import states.StoryMenuState;
 import states.FreeplayState;
@@ -466,7 +467,7 @@ class PauseSubState extends MusicBeatSubstate
 					#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 					PlayState.deathCounter = 0;
 					PlayState.seenCutscene = false;
-					Mods.loadTopState();
+					Mods.loadTopMod();
 					if (PlayState.isStoryMode)
 						MusicBeatState.switchState(new StoryMenuState());
 					else
