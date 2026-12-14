@@ -8,6 +8,7 @@ import flixel.math.FlxRect;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.util.FlxSpriteUtil;
+import flixel.util.FlxSpriteUtil.LineStyle;
 
 class SparkingHealthBar extends FlxSpriteGroup
 {
