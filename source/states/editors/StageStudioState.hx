@@ -886,8 +886,8 @@ class StageStudioState extends MusicBeatState
 	function isOverHUD(spr:FlxSprite):Bool
 	{
 		if (spr == null || !spr.visible) return false;
-		var mx:Float = FlxG.mouse.viewX;
-		var my:Float = FlxG.mouse.viewY;
+		var mx:Float = FlxG.mouse.screenX;
+		var my:Float = FlxG.mouse.screenY;
 		return mx >= spr.x && mx <= spr.x + spr.width && my >= spr.y && my <= spr.y + spr.height;
 	}
 
