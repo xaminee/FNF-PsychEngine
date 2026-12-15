@@ -17,16 +17,20 @@ class PauseSubState extends MusicBeatSubstate
 {
 	public static var songName:String = null;
 
-	// Theme Palette (Lightweight Arcade / Lab Dark)
-	static inline var COL_BG:Int     = 0xFF0E1017;
-	static inline var COL_PANEL:Int  = 0xFF171B26;
-	static inline var COL_CARD:Int   = 0xFF232838;
-	static inline var COL_CYAN:Int   = 0xFF00E5FF;
-	static inline var COL_PURPLE:Int = 0xFF6C3BFF;
-	static inline var COL_RED:Int    = 0xFFFF2A55;
-	static inline var COL_GREEN:Int  = 0xFF2AFF88;
-	static inline var COL_MUTED:Int  = 0xFF6A738B;
+	// Arcade / Freeplay-matched Palette (Lightweight, no shaders)
+	static inline var COL_BG:Int       = 0xFF141122;
+	static inline var COL_PANEL:Int    = 0xFF1C1830;
+	static inline var COL_CARD:Int     = 0xFF282242;
+	static inline var COL_PURPLE:Int   = 0xFF5B2EFF;
+	static inline var COL_PINK:Int     = 0xFFFF2AA8;
+	static inline var COL_CYAN:Int     = 0xFF00E5FF;
+	static inline var COL_YELLOW:Int   = 0xFFFFE600;
+	static inline var COL_RED:Int      = 0xFFFF2A55;
+	static inline var COL_GREEN:Int    = 0xFF2AFF88;
+	static inline var COL_MUTED:Int    = 0xFF6A738B;
 
+	var grpShadows:FlxTypedGroup<FlxSprite>;
+	var grpCards:FlxTypedGroup<FlxSprite>;
 	var grpMenuShit:FlxTypedGroup<FlxText>;
 	var menuItems:Array<String> = [];
 	var menuItemsOG:Array<String> = ['Resume', 'Restart Song', 'Switch', 'Change Difficulty', 'Options', 'Exit to menu'];
@@ -40,8 +44,6 @@ class PauseSubState extends MusicBeatSubstate
 
 	// Single-Character Preview (Right Side)
 	var previewChar:Character = null;
-	var previewTargetX:Float = 830;
-	var previewTargetY:Float = 150;
 	var isSwapping:Bool = false;
 
 	// Bottom-Left Round Chart Editor Button
@@ -62,7 +64,7 @@ class PauseSubState extends MusicBeatSubstate
 
 	override function create()
 	{
-		// Critical for Pentium 2117U 60 FPS: stop PlayState from drawing behind PauseSubState
+		// Critical for 60 FPS on Pentium 2117U: stop PlayState from drawing behind PauseSubState
 		if (PlayState.instance != null)
 			PlayState.instance.persistentDraw = false;
 
@@ -100,74 +102,84 @@ class PauseSubState extends MusicBeatSubstate
 		pauseMusic.play(false, FlxG.random.int(0, Std.int(pauseMusic.length / 2)));
 		FlxG.sound.list.add(pauseMusic);
 
-		// Solid Lightweight Background
+		var aa:Bool = ClientPrefs.data.antialiasing;
+
+		// Solid Lightweight Arcade Background
 		var bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, COL_BG);
 		bg.alpha = 0;
 		bg.scrollFactor.set();
 		add(bg);
-		FlxTween.tween(bg, {alpha: 1}, 0.2, {ease: FlxEase.quartOut});
+		FlxTween.tween(bg, {alpha: 1}, 0.18, {ease: FlxEase.quartOut});
 
-		// Left Sidebar Accent Panel
-		var sidePanel:FlxSprite = new FlxSprite(0, 0).makeGraphic(490, FlxG.height, COL_PANEL);
+		// Left Sidebar Panel
+		var sidePanel:FlxSprite = new FlxSprite(0, 0).makeGraphic(510, FlxG.height, COL_PANEL);
 		sidePanel.scrollFactor.set();
 		add(sidePanel);
 
-		var accentStripe:FlxSprite = new FlxSprite(486, 0).makeGraphic(4, FlxG.height, COL_CYAN);
-		accentStripe.alpha = 0.75;
+		var accentStripe:FlxSprite = new FlxSprite(506, 0).makeGraphic(5, FlxG.height, COL_PINK);
 		accentStripe.scrollFactor.set();
 		add(accentStripe);
 
-		// Song Metadata (Top Left)
-		var levelInfo:FlxText = new FlxText(28, 22, 440, PlayState.SONG.song.toUpperCase(), 30);
-		levelInfo.setFormat(Paths.font("vcr.ttf"), 30, FlxColor.WHITE, LEFT);
+		// Song Metadata (Top Left, below FPS counter!)
+		var levelInfo:FlxText = new FlxText(28, 46, 460, PlayState.SONG.song.toUpperCase(), 28);
+		levelInfo.setFormat(Paths.font("vcr.ttf"), 28, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		levelInfo.borderSize = 2;
 		levelInfo.scrollFactor.set();
 		add(levelInfo);
 
-		var levelDifficulty:FlxText = new FlxText(28, 58, 440, Difficulty.getString().toUpperCase(), 20);
-		levelDifficulty.setFormat(Paths.font("vcr.ttf"), 20, COL_CYAN, LEFT);
+		var levelDifficulty:FlxText = new FlxText(28, 80, 460, Difficulty.getString().toUpperCase(), 19);
+		levelDifficulty.setFormat(Paths.font("vcr.ttf"), 19, COL_CYAN, LEFT);
 		levelDifficulty.scrollFactor.set();
 		add(levelDifficulty);
 
-		var blueballedTxt:FlxText = new FlxText(28, 84, 440, "BLUEBALLED: " + PlayState.deathCounter, 18);
-		blueballedTxt.setFormat(Paths.font("vcr.ttf"), 18, 0xFFB0B8CC, LEFT);
+		var blueballedTxt:FlxText = new FlxText(28, 104, 460, "BLUEBALLED: " + PlayState.deathCounter, 17);
+		blueballedTxt.setFormat(Paths.font("vcr.ttf"), 17, 0xFFB8C0D8, LEFT);
 		blueballedTxt.scrollFactor.set();
 		add(blueballedTxt);
 
-		sideBadgeTxt = new FlxText(28, 110, 440, "", 16);
-		sideBadgeTxt.setFormat(Paths.font("vcr.ttf"), 16, COL_GREEN, LEFT);
+		sideBadgeTxt = new FlxText(28, 128, 460, "", 15);
+		sideBadgeTxt.setFormat(Paths.font("vcr.ttf"), 15, COL_GREEN, LEFT);
 		sideBadgeTxt.scrollFactor.set();
 		add(sideBadgeTxt);
 		updateSideBadge();
 
-		practiceText = new FlxText(28, 134, 440, "PRACTICE MODE", 16);
-		practiceText.setFormat(Paths.font("vcr.ttf"), 16, 0xFFFFE600, LEFT);
+		practiceText = new FlxText(28, 150, 460, "PRACTICE MODE", 15);
+		practiceText.setFormat(Paths.font("vcr.ttf"), 15, COL_YELLOW, LEFT);
 		practiceText.scrollFactor.set();
 		practiceText.visible = PlayState.instance.practiceMode;
 		add(practiceText);
 
-		chartingText = new FlxText(28, 154, 440, "CHARTING MODE", 16);
-		chartingText.setFormat(Paths.font("vcr.ttf"), 16, COL_PURPLE, LEFT);
+		chartingText = new FlxText(28, 168, 460, "CHARTING MODE", 15);
+		chartingText.setFormat(Paths.font("vcr.ttf"), 15, COL_PURPLE, LEFT);
 		chartingText.scrollFactor.set();
 		chartingText.visible = PlayState.chartingMode;
 		add(chartingText);
 
+		// Arcade Tilted Card Groups
+		grpShadows = new FlxTypedGroup<FlxSprite>();
+		add(grpShadows);
+
+		grpCards = new FlxTypedGroup<FlxSprite>();
+		add(grpCards);
+
+		grpMenuShit = new FlxTypedGroup<FlxText>();
+		add(grpMenuShit);
+
 		// Single Character Preview on Right Side
 		spawnPreviewChar(false);
 
-		// Menu Group
-		grpMenuShit = new FlxTypedGroup<FlxText>();
-		add(grpMenuShit);
 		regenMenu();
 
 		// Bottom-Left Round Chart Editor Button
-		chartBtnBaseY = FlxG.height - 88;
-		chartBtnBg = new FlxSprite(chartBtnBaseX, chartBtnBaseY).makeGraphic(64, 64, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawCircle(chartBtnBg, 32, 32, 30, COL_CARD, {thickness: 2.5, color: COL_CYAN});
+		chartBtnBaseY = FlxG.height - 80;
+		chartBtnBg = new FlxSprite(chartBtnBaseX, chartBtnBaseY).makeGraphic(58, 58, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(chartBtnBg, 29, 29, 27, COL_CARD, {thickness: 2.5, color: COL_CYAN});
+		chartBtnBg.antialiasing = aa;
 		chartBtnBg.scrollFactor.set();
 		add(chartBtnBg);
 
-		chartBtnTxt = new FlxText(chartBtnBaseX, chartBtnBaseY + 21, 64, "CHART", 15);
-		chartBtnTxt.setFormat(Paths.font("vcr.ttf"), 15, COL_CYAN, CENTER);
+		chartBtnTxt = new FlxText(chartBtnBaseX, chartBtnBaseY + 19, 58, "CHART", 14);
+		chartBtnTxt.setFormat(Paths.font("vcr.ttf"), 14, COL_CYAN, CENTER);
 		chartBtnTxt.scrollFactor.set();
 		add(chartBtnTxt);
 
@@ -209,7 +221,7 @@ class PauseSubState extends MusicBeatSubstate
 		try
 		{
 			var newChar = new Character(0, 0, charName, !isOpp);
-			if (isOpp) newChar.flipX = !newChar.flipX;
+			if (isOpp) newChar.flipX = !charName.startsWith('bf') ? !newChar.flipX : newChar.flipX;
 
 			var targetHeight:Float = 430;
 			var ratio:Float = targetHeight / Math.max(1, newChar.height);
@@ -222,7 +234,8 @@ class PauseSubState extends MusicBeatSubstate
 			if (destY < 50) destY = 50;
 
 			newChar.scrollFactor.set();
-			insert(members.indexOf(grpMenuShit) > 0 ? members.indexOf(grpMenuShit) : members.length, newChar);
+			var idx:Int = members.indexOf(grpShadows);
+			insert(idx > 0 ? idx : members.length, newChar);
 			newChar.dance();
 
 			if (animateIn)
@@ -304,11 +317,11 @@ class PauseSubState extends MusicBeatSubstate
 		if (upP) changeSelection(-1);
 		if (downP) changeSelection(1);
 
-		// Mouse Hover & Click on Menu Items
-		for (i in 0...grpMenuShit.length)
+		// Mouse Hover & Click on Tilted Cards
+		for (i in 0...grpCards.length)
 		{
-			var item:FlxText = grpMenuShit.members[i];
-			if (item != null && FlxG.mouse.overlaps(item, cameras[0]))
+			var card:FlxSprite = grpCards.members[i];
+			if (card != null && FlxG.mouse.overlaps(card, cameras[0]))
 			{
 				if (FlxG.mouse.deltaX != 0 || FlxG.mouse.deltaY != 0)
 				{
@@ -406,12 +419,12 @@ class PauseSubState extends MusicBeatSubstate
 					if (PlayState.instance != null && PlayState.instance.firstNoteHit)
 					{
 						FlxG.sound.play(Paths.sound('cancelMenu'), 0.6);
-						var lockItem = grpMenuShit.members[curSelected];
-						if (lockItem != null)
+						var lockCard = grpCards.members[curSelected];
+						if (lockCard != null)
 						{
-							FlxTween.cancelTweensOf(lockItem);
-							lockItem.x = 38;
-							FlxTween.tween(lockItem, {x: 28}, 0.15, {ease: FlxEase.elasticOut});
+							FlxTween.cancelTweensOf(lockCard);
+							lockCard.x = 38;
+							FlxTween.tween(lockCard, {x: 28}, 0.15, {ease: FlxEase.elasticOut});
 						}
 					}
 					else if (PlayState.instance != null && PlayState.instance.togglePlayAsOpponent())
@@ -525,14 +538,42 @@ class PauseSubState extends MusicBeatSubstate
 		for (i in 0...grpMenuShit.length)
 		{
 			var item:FlxText = grpMenuShit.members[i];
-			if (item == null) continue;
+			var card:FlxSprite = grpCards.members[i];
+			var shadow:FlxSprite = grpShadows.members[i];
+			if (item == null || card == null || shadow == null) continue;
 
 			var isSwitchLocked:Bool = (menuItems[i] == 'Switch' && PlayState.instance != null && PlayState.instance.firstNoteHit);
 			var selected:Bool = (i == curSelected);
 
-			item.alpha = selected ? 1.0 : (isSwitchLocked ? 0.45 : 0.65);
-			item.color = isSwitchLocked ? COL_MUTED : (selected ? COL_CYAN : FlxColor.WHITE);
-			item.x = selected ? 42 : 28;
+			var targetX:Float = selected ? 40 : 28;
+			card.x = targetX;
+			shadow.x = targetX + 6;
+			item.x = targetX + 18;
+
+			if (isSwitchLocked)
+			{
+				card.color = 0xFF1A1B26;
+				shadow.color = 0xFF282A3A;
+				card.alpha = 0.6;
+				item.alpha = 0.45;
+				item.color = COL_MUTED;
+			}
+			else if (selected)
+			{
+				card.color = COL_PURPLE;
+				shadow.color = COL_PINK;
+				card.alpha = 1.0;
+				item.alpha = 1.0;
+				item.color = COL_YELLOW;
+			}
+			else
+			{
+				card.color = COL_CARD;
+				shadow.color = 0xFF121020;
+				card.alpha = 0.88;
+				item.alpha = 0.85;
+				item.color = FlxColor.WHITE;
+			}
 
 			if (selected && item == skipTimeTracker)
 			{
@@ -563,29 +604,54 @@ class PauseSubState extends MusicBeatSubstate
 
 	function regenMenu():Void
 	{
-		for (i in 0...grpMenuShit.length)
+		for (grp in [grpMenuShit, grpCards, grpShadows])
 		{
-			var obj = grpMenuShit.members[0];
-			obj.kill();
-			grpMenuShit.remove(obj, true);
-			obj.destroy();
+			while (grp.length > 0)
+			{
+				var obj = grp.members[0];
+				obj.kill();
+				grp.remove(obj, true);
+				obj.destroy();
+			}
 		}
 
-		var startY:Float = 195;
-		var spacing:Float = menuItems.length > 7 ? 42 : 52;
+		var aa:Bool = ClientPrefs.data.antialiasing;
+		var startY:Float = 198;
+		var cardH:Int = menuItems.length > 7 ? 38 : 48;
+		var spacing:Float = menuItems.length > 7 ? 48 : 60;
+		var cardW:Int = 420;
 
 		for (i in 0...menuItems.length)
 		{
+			var cy:Float = startY + i * spacing;
+
+			var shadow:FlxSprite = new FlxSprite(34, cy + 5).makeGraphic(cardW, cardH, FlxColor.WHITE);
+			shadow.angle = -2.2;
+			shadow.antialiasing = aa;
+			shadow.scrollFactor.set();
+			grpShadows.add(shadow);
+
+			var card:FlxSprite = new FlxSprite(28, cy).makeGraphic(cardW, cardH, FlxColor.WHITE);
+			card.angle = -2.2;
+			card.antialiasing = aa;
+			card.scrollFactor.set();
+			grpCards.add(card);
+
 			var label:String = (menuItems[i] == 'Switch') ? getSwitchLabel() : menuItems[i].toUpperCase();
-			var item = new FlxText(28, startY + i * spacing, 430, label, 28);
-			item.setFormat(Paths.font("vcr.ttf"), 28, FlxColor.WHITE, LEFT);
+			var txtSize:Int = menuItems.length > 7 ? 20 : 24;
+			var item = new FlxText(46, cy + (cardH - txtSize) * 0.5 - 2, cardW - 30, label, txtSize);
+			item.setFormat(Paths.font("vcr.ttf"), txtSize, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			item.borderSize = 2;
+			item.angle = -2.2;
+			item.antialiasing = aa;
 			item.scrollFactor.set();
 			grpMenuShit.add(item);
 
 			if (menuItems[i] == 'Skip Time')
 			{
-				skipTimeText = new FlxText(290, startY + i * spacing + 4, 170, '', 22);
-				skipTimeText.setFormat(Paths.font("vcr.ttf"), 22, COL_CYAN, RIGHT);
+				skipTimeText = new FlxText(280, cy + (cardH - 20) * 0.5 - 1, 150, '', 20);
+				skipTimeText.setFormat(Paths.font("vcr.ttf"), 20, COL_CYAN, RIGHT);
+				skipTimeText.angle = -2.2;
 				skipTimeText.scrollFactor.set();
 				skipTimeTracker = item;
 				add(skipTimeText);
