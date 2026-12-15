@@ -604,16 +604,9 @@ class PauseSubState extends MusicBeatSubstate
 
 	function regenMenu():Void
 	{
-		for (grp in [grpMenuShit, grpCards, grpShadows])
-		{
-			while (grp.length > 0)
-			{
-				var obj = grp.members[0];
-				obj.kill();
-				grp.remove(obj, true);
-				obj.destroy();
-			}
-		}
+		while (grpMenuShit.length > 0) { var o = grpMenuShit.members[0]; o.kill(); grpMenuShit.remove(o, true); o.destroy(); }
+		while (grpCards.length > 0) { var o = grpCards.members[0]; o.kill(); grpCards.remove(o, true); o.destroy(); }
+		while (grpShadows.length > 0) { var o = grpShadows.members[0]; o.kill(); grpShadows.remove(o, true); o.destroy(); }
 
 		var aa:Bool = ClientPrefs.data.antialiasing;
 		var startY:Float = 198;
