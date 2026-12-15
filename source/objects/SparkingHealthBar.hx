@@ -18,11 +18,11 @@ class SparkingHealthBar extends FlxSpriteGroup
 	public var iconP2:HealthIcon;
 
 	// Bar dimensions
-	var totalWidth:Int = 580;
+	var totalWidth:Int = 596;
 	var barWidth:Int = 250;
 	var barHeight:Int = 16;
 	var skewOffset:Int = 12;
-	var centerGap:Int = 56;
+	var centerGap:Int = 72;
 
 	// Opponent (Left) Bar
 	var p2Bg:FlxSprite;
@@ -38,14 +38,17 @@ class SparkingHealthBar extends FlxSpriteGroup
 	var p1KiSegs:Array<FlxSprite> = [];
 	var p1SparkTxt:FlxText;
 
-	// Center VS & Score Backdrop
-	var vsTxt:FlxText;
+	// Center Pizza-Clock Timer & Score Backdrop
+	var clockBg:FlxSprite;
+	var clockPie:FlxSprite;
+	var clockPin:FlxSprite;
+	var lastClockPct:Int = -1;
 	public var scoreBg:FlxSprite;
 
 	// State
 	var curHealth:Float = 1.0;
-	var p1TrailRatio:Float = 0.5;
-	var p2TrailRatio:Float = 0.5;
+	var p1TrailRatio:Float = 1.0;
+	var p2TrailRatio:Float = 1.0;
 
 	public var p1Ki:Float = 0.0; // 0.0 .. 4.0
 	public var p2Ki:Float = 0.0; // 0.0 .. 4.0
@@ -95,13 +98,39 @@ class SparkingHealthBar extends FlxSpriteGroup
 		p1Fill.color = 0xFF00E5FF;
 		add(p1Fill);
 
-		// 3. Center VS Badge
-		vsTxt = new FlxText(fullW, -2, centerGap, "VS", 18);
-		vsTxt.setFormat(Paths.font("vcr.ttf"), 18, 0xFFFFE600, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		vsTxt.borderSize = 1.5;
-		add(vsTxt);
+		// 3. Center Decorated Pizza-Slice Clock (drawn once for bezel, pie redrawn only on 1% change)
+		var clockX:Float = fullW + (centerGap - 56) * 0.5;
+		var clockY:Float = (barHeight - 56) * 0.5;
 
-		// 4. 4 Ki Segments Under Opponent Bar (Left)
+		clockBg = new FlxSprite(clockX, clockY).makeGraphic(56, 56, FlxColor.TRANSPARENT, true);
+		// Outer metallic bezel & inner face
+		FlxSpriteUtil.drawCircle(clockBg, 28, 28, 26, 0xFF141826, {thickness: 2.5, color: 0xFF4F5D85});
+		FlxSpriteUtil.drawCircle(clockBg, 28, 28, 21, 0xFF0B0E17, {thickness: 1.0, color: 0xFF283048});
+		// 8 decorative clock tick marks around the dial
+		for (t in 0...8)
+		{
+			var ang:Float = t * (Math.PI / 4);
+			var rIn:Float = (t % 2 == 0) ? 19.5 : 21.0;
+			var rOut:Float = 24.0;
+			FlxSpriteUtil.drawLine(
+				clockBg,
+				28 + Math.cos(ang) * rIn, 28 + Math.sin(ang) * rIn,
+				28 + Math.cos(ang) * rOut, 28 + Math.sin(ang) * rOut,
+				{thickness: (t % 2 == 0) ? 2.0 : 1.2, color: (t % 2 == 0) ? 0xFF00E5FF : 0xFF7D8BB0}
+			);
+		}
+		add(clockBg);
+
+		clockPie = new FlxSprite(clockX, clockY).makeGraphic(56, 56, FlxColor.TRANSPARENT, true);
+		add(clockPie);
+
+		clockPin = new FlxSprite(clockX, clockY).makeGraphic(56, 56, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(clockPin, 28, 28, 3.5, 0xFFFFFFFF, {thickness: 1, color: 0xFF0B0E17});
+		add(clockPin);
+
+		redrawClockPie(1.0);
+
+		// 4. 4 Ki Segments Under Opponent Bar (Left -> Right)
 		var segW:Int = 54;
 		var segH:Int = 8;
 		var segGap:Int = 6;
@@ -116,7 +145,7 @@ class SparkingHealthBar extends FlxSpriteGroup
 			p2KiSegs.push(seg);
 		}
 
-		// 5. 4 Ki Segments Under Player Bar (Right)
+		// 5. 4 Ki Segments Under Player Bar (Right -> Left)
 		for (i in 0...4)
 		{
 			var sx:Float = rightX + 6 + i * (segW + segGap);
@@ -139,10 +168,10 @@ class SparkingHealthBar extends FlxSpriteGroup
 		p1SparkTxt.visible = false;
 		add(p1SparkTxt);
 
-		// 7. Styled Score Bar Backdrop Underneath
-		var scoreW:Int = totalWidth - 40;
-		scoreBg = new FlxSprite((totalWidth - scoreW) * 0.5, barHeight + 22).makeGraphic(scoreW + 16, 26, FlxColor.TRANSPARENT, true);
-		drawSkewedRect(scoreBg, 2, 2, scoreW, 22, 10, 0xB80E121E, {thickness: 1.5, color: 0xFF3A4466});
+		// 7. Wide Styled Score Bar Backdrop Underneath
+		var scoreW:Int = 660;
+		scoreBg = new FlxSprite((totalWidth - scoreW) * 0.5, barHeight + 24).makeGraphic(scoreW + 16, 28, FlxColor.TRANSPARENT, true);
+		drawSkewedRect(scoreBg, 2, 2, scoreW, 24, 10, 0xC40E121E, {thickness: 1.5, color: 0xFF3A4466});
 		add(scoreBg);
 	}
 
@@ -156,6 +185,45 @@ class SparkingHealthBar extends FlxSpriteGroup
 		];
 		FlxSpriteUtil.drawPolygon(spr, pts, fill, line);
 		for (p in pts) p.put();
+	}
+
+	function redrawClockPie(remaining:Float):Void
+	{
+		var pct:Int = Std.int(Math.round(remaining * 100));
+		if (pct == lastClockPct) return;
+		lastClockPct = pct;
+
+		clockPie.pixels.fillRect(clockPie.pixels.rect, FlxColor.TRANSPARENT);
+
+		if (remaining > 0.01)
+		{
+			var cx:Float = 28;
+			var cy:Float = 28;
+			var r:Float = 18.0;
+			var steps:Int = Std.int(Math.max(3, Math.ceil(32 * remaining)));
+			var startAngle:Float = -Math.PI * 0.5;
+			var sweep:Float = remaining * Math.PI * 2.0;
+
+			var pts:Array<FlxPoint> = [FlxPoint.get(cx, cy)];
+			for (i in 0...steps + 1)
+			{
+				var a:Float = startAngle + (i / steps) * sweep;
+				pts.push(FlxPoint.get(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+			}
+			FlxSpriteUtil.drawPolygon(clockPie, pts, FlxColor.WHITE);
+			for (p in pts) p.put();
+		}
+		clockPie.dirty = true;
+
+		// Green -> Yellow -> Orange -> Red as time runs out
+		if (remaining > 0.65)
+			clockPie.color = 0xFF2AFF88;
+		else if (remaining > 0.35)
+			clockPie.color = 0xFFFFE600;
+		else if (remaining > 0.15)
+			clockPie.color = 0xFFFF7A22;
+		else
+			clockPie.color = 0xFFFF2A55;
 	}
 
 	public function addPlayerKi(amount:Float):Void
@@ -180,24 +248,28 @@ class SparkingHealthBar extends FlxSpriteGroup
 		}
 	}
 
-	public function updateBar(health:Float, combo:Int, elapsed:Float):Void
+	public function updateBar(health:Float, combo:Int, elapsed:Float, songPercent:Float = 0.0):Void
 	{
 		pulseTime += elapsed;
 		curHealth = FlxMath.bound(health, 0, 2);
 
-		var bfRatio:Float = FlxMath.bound(curHealth / 2.0, 0.0, 1.0);
-		var dadRatio:Float = FlxMath.bound(1.0 - bfRatio, 0.0, 1.0);
+		// Update Pizza-Slice Clock (remaining = 1.0 -> 0.0)
+		redrawClockPie(FlxMath.bound(1.0 - songPercent, 0.0, 1.0));
+
+		// Fighting-game independent bars: both start 100% full at health = 1.0!
+		var bfRatio:Float = FlxMath.bound(curHealth, 0.0, 1.0);
+		var dadRatio:Float = FlxMath.bound(2.0 - curHealth, 0.0, 1.0);
 
 		p1TrailRatio = FlxMath.lerp(p1TrailRatio, bfRatio, elapsed * 4.5);
 		p2TrailRatio = FlxMath.lerp(p2TrailRatio, dadRatio, elapsed * 4.5);
 
 		var fullW:Float = barWidth + skewOffset;
 
-		// Opponent bar shrinks from left toward center
+		// Opponent bar drains from left edge inward toward center
 		p2Fill.clipRect = new FlxRect(fullW * (1.0 - dadRatio), 0, fullW * dadRatio, barHeight);
 		p2Trail.clipRect = new FlxRect(fullW * (1.0 - p2TrailRatio), 0, fullW * p2TrailRatio, barHeight);
 
-		// Player bar shrinks from right toward center
+		// Player bar drains from right edge inward toward center
 		p1Fill.clipRect = new FlxRect(0, 0, fullW * bfRatio, barHeight);
 		p1Trail.clipRect = new FlxRect(0, 0, fullW * p1TrailRatio, barHeight);
 
@@ -220,14 +292,14 @@ class SparkingHealthBar extends FlxSpriteGroup
 		else
 			p2Fill.color = 0xFFB829FF;
 
-		// Update Player Sparking Timer & 4 Ki Segments
+		// Update Player Sparking Timer & 4 Ki Segments (Right -> Left)
 		if (p1Sparking)
 		{
 			p1SparkTimer -= elapsed;
 			p1SparkTxt.visible = true;
 			p1SparkTxt.alpha = 0.7 + 0.3 * Math.sin(pulseTime * 10);
 			var remRatio:Float = Math.max(0, p1SparkTimer / SPARKING_DURATION) * 4.0;
-			updateKiRow(p1KiSegs, remRatio, 0xFFFFD700);
+			updateKiRow(p1KiSegs, remRatio, 0xFFFFD700, true);
 			if (p1SparkTimer <= 0)
 			{
 				p1Sparking = false;
@@ -238,17 +310,17 @@ class SparkingHealthBar extends FlxSpriteGroup
 		else
 		{
 			p1SparkTxt.visible = false;
-			updateKiRow(p1KiSegs, p1Ki, 0xFF00E5FF);
+			updateKiRow(p1KiSegs, p1Ki, 0xFF00E5FF, true);
 		}
 
-		// Update Opponent Sparking Timer & 4 Ki Segments
+		// Update Opponent Sparking Timer & 4 Ki Segments (Left -> Right)
 		if (p2Sparking)
 		{
 			p2SparkTimer -= elapsed;
 			p2SparkTxt.visible = true;
 			p2SparkTxt.alpha = 0.7 + 0.3 * Math.sin(pulseTime * 10);
 			var remRatio:Float = Math.max(0, p2SparkTimer / SPARKING_DURATION) * 4.0;
-			updateKiRow(p2KiSegs, remRatio, 0xFFFFD700);
+			updateKiRow(p2KiSegs, remRatio, 0xFFFFD700, false);
 			if (p2SparkTimer <= 0)
 			{
 				p2Sparking = false;
@@ -259,27 +331,28 @@ class SparkingHealthBar extends FlxSpriteGroup
 		else
 		{
 			p2SparkTxt.visible = false;
-			updateKiRow(p2KiSegs, p2Ki, 0xFFB829FF);
+			updateKiRow(p2KiSegs, p2Ki, 0xFFB829FF, false);
 		}
 
-		// Position Balanced Icons at Outer Ends of Both Bars
+		// Position Balanced Icons Symmetrically at Outer Ends of Both Bars
 		if (iconP2 != null)
 		{
-			iconP2.x = this.x - iconP2.width - 10;
+			iconP2.x = this.x - iconP2.width - 6;
 			iconP2.y = this.y + (barHeight * 0.5) - (iconP2.height * 0.5);
 		}
 		if (iconP1 != null)
 		{
-			iconP1.x = this.x + totalWidth + 10;
+			iconP1.x = this.x + totalWidth + 6;
 			iconP1.y = this.y + (barHeight * 0.5) - (iconP1.height * 0.5);
 		}
 	}
 
-	function updateKiRow(segs:Array<FlxSprite>, value:Float, col:FlxColor):Void
+	function updateKiRow(segs:Array<FlxSprite>, value:Float, col:FlxColor, reverse:Bool):Void
 	{
 		for (i in 0...segs.length)
 		{
-			var seg = segs[i];
+			var segIdx:Int = reverse ? (segs.length - 1 - i) : i;
+			var seg = segs[segIdx];
 			seg.color = col;
 			var fill:Float = FlxMath.bound(value - i, 0.0, 1.0);
 			seg.alpha = (fill >= 0.99) ? 1.0 : (0.20 + fill * 0.55);
