@@ -45,8 +45,9 @@ class SparkingHealthBar extends FlxSpriteGroup
 	var lastClockPct:Int = -1;
 	public var scoreBg:FlxSprite;
 
-	// State
-	var curHealth:Float = 1.0;
+	// Independent Fighting-Game HP Pools (0.0 .. 100.0)
+	public var playerHP:Float = 100.0;
+	public var dadHP:Float = 100.0;
 	var p1TrailRatio:Float = 1.0;
 	var p2TrailRatio:Float = 1.0;
 
@@ -98,15 +99,13 @@ class SparkingHealthBar extends FlxSpriteGroup
 		p1Fill.color = 0xFF00E5FF;
 		add(p1Fill);
 
-		// 3. Center Decorated Pizza-Slice Clock (drawn once for bezel, pie redrawn only on 1% change)
+		// 3. Center Decorated Pizza-Slice Clock
 		var clockX:Float = fullW + (centerGap - 56) * 0.5;
 		var clockY:Float = (barHeight - 56) * 0.5;
 
 		clockBg = new FlxSprite(clockX, clockY).makeGraphic(56, 56, FlxColor.TRANSPARENT, true);
-		// Outer metallic bezel & inner face
 		FlxSpriteUtil.drawCircle(clockBg, 28, 28, 26, 0xFF141826, {thickness: 2.5, color: 0xFF4F5D85});
 		FlxSpriteUtil.drawCircle(clockBg, 28, 28, 21, 0xFF0B0E17, {thickness: 1.0, color: 0xFF283048});
-		// 8 decorative clock tick marks around the dial
 		for (t in 0...8)
 		{
 			var ang:Float = t * (Math.PI / 4);
@@ -215,7 +214,6 @@ class SparkingHealthBar extends FlxSpriteGroup
 		}
 		clockPie.dirty = true;
 
-		// Green -> Yellow -> Orange -> Red as time runs out
 		if (remaining > 0.65)
 			clockPie.color = 0xFF2AFF88;
 		else if (remaining > 0.35)
@@ -251,27 +249,26 @@ class SparkingHealthBar extends FlxSpriteGroup
 	public function updateBar(health:Float, combo:Int, elapsed:Float, songPercent:Float = 0.0):Void
 	{
 		pulseTime += elapsed;
-		curHealth = FlxMath.bound(health, 0, 2);
 
 		// Update Pizza-Slice Clock (remaining = 1.0 -> 0.0)
 		redrawClockPie(FlxMath.bound(1.0 - songPercent, 0.0, 1.0));
 
-		// Fighting-game independent bars: both start 100% full at health = 1.0!
-		var bfRatio:Float = FlxMath.bound(curHealth, 0.0, 1.0);
-		var dadRatio:Float = FlxMath.bound(2.0 - curHealth, 0.0, 1.0);
+		// Independent Fighting-Game HP Ratios (0.0 .. 1.0)
+		var bfRatio:Float = FlxMath.bound(playerHP / 100.0, 0.0, 1.0);
+		var dadRatio:Float = FlxMath.bound(dadHP / 100.0, 0.0, 1.0);
 
 		p1TrailRatio = FlxMath.lerp(p1TrailRatio, bfRatio, elapsed * 4.5);
 		p2TrailRatio = FlxMath.lerp(p2TrailRatio, dadRatio, elapsed * 4.5);
 
 		var fullW:Float = barWidth + skewOffset;
 
-		// Opponent bar drains from left edge inward toward center
-		p2Fill.clipRect = new FlxRect(fullW * (1.0 - dadRatio), 0, fullW * dadRatio, barHeight);
-		p2Trail.clipRect = new FlxRect(fullW * (1.0 - p2TrailRatio), 0, fullW * p2TrailRatio, barHeight);
+		// Opponent (Left) Bar: anchored on LEFT near iconP2, drains from center toward LEFT
+		p2Fill.clipRect = new FlxRect(0, 0, fullW * dadRatio, barHeight);
+		p2Trail.clipRect = new FlxRect(0, 0, fullW * p2TrailRatio, barHeight);
 
-		// Player bar drains from right edge inward toward center
-		p1Fill.clipRect = new FlxRect(0, 0, fullW * bfRatio, barHeight);
-		p1Trail.clipRect = new FlxRect(0, 0, fullW * p1TrailRatio, barHeight);
+		// Player (Right) Bar: anchored on RIGHT near iconP1, drains from center toward RIGHT
+		p1Fill.clipRect = new FlxRect(fullW * (1.0 - bfRatio), 0, fullW * bfRatio, barHeight);
+		p1Trail.clipRect = new FlxRect(fullW * (1.0 - p1TrailRatio), 0, fullW * p1TrailRatio, barHeight);
 
 		// Health color gradients (Gold when Sparking!)
 		if (p1Sparking)
