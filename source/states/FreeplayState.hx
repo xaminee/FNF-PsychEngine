@@ -36,6 +36,7 @@ class FreeplayState extends MusicBeatState
 	// Right-side score & difficulty panel (scoreBG kept for MusicPlayer compatibility)
 	var scoreBG:FlxSprite;
 	var scoreShadow:FlxSprite;
+	var scoreCardItems:Array<flixel.FlxBasic> = [];
 	var scoreText:FlxText;
 	var ratingText:FlxText;
 	var diffText:FlxText;
@@ -233,15 +234,19 @@ class FreeplayState extends MusicBeatState
 		pageText.scrollFactor.set(0, 0);
 		add(pageText);
 
-		// 3. 90s Black Vinyl Disc (drawn ONCE in create(), placed behind cards)
-		vinylDisc = new FlxSprite(0, 0).makeGraphic(196, 196, FlxColor.TRANSPARENT, true);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 96, 0xFF101016);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 76, 0xFF1E1E28);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 73, 0xFF101016);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 54, 0xFF1E1E28);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 51, 0xFF101016);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 34, COL_PINK);
-		FlxSpriteUtil.drawCircle(vinylDisc, 98, 98, 10, COL_BG_DARK);
+		// 3. 90s Black Vinyl Disc (bigger + clear spin marks so rotation is unmistakable)
+		vinylDisc = new FlxSprite(0, 0).makeGraphic(236, 236, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 116, 0xFF101016);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 96, 0xFF1F1F2B);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 92, 0xFF101016);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 70, 0xFF1F1F2B);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 66, 0xFF101016);
+		// Spin shine lines & label dot so rotation is clearly visible
+		FlxSpriteUtil.drawLine(vinylDisc, 118, 12, 118, 76, {thickness: 5, color: 0x55FFFFFF});
+		FlxSpriteUtil.drawLine(vinylDisc, 118, 160, 118, 224, {thickness: 5, color: 0x55FFFFFF});
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 40, COL_PINK);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 94, 6, COL_YELLOW);
+		FlxSpriteUtil.drawCircle(vinylDisc, 118, 118, 12, COL_BG_DARK);
 		vinylDisc.antialiasing = aa;
 		vinylDisc.scrollFactor.set(0, 0);
 		vinylDisc.visible = false;
@@ -417,6 +422,7 @@ class FreeplayState extends MusicBeatState
 		add(diffHintText);
 		bottomText = diffHintText;
 		bottomString = "[Q / E] DIFFICULTY";
+		scoreCardItems = [scoreShadow, scoreBG, bestLabel, scoreText, ratingText, diffBox, diffLeftArrow, diffText, diffRightArrow, diffHintText];
 
 		// Bottom-Right < BACK Button (no overlap with MusicPlayer)
 		backBtnShadow = new FlxSprite(FlxG.width - 164, 626).makeGraphic(140, 46, COL_PINK);
@@ -653,30 +659,29 @@ class FreeplayState extends MusicBeatState
 		}
 	}
 
+	function setScoreCardVisible(vis:Bool)
+	{
+		for (item in scoreCardItems)
+			if (item != null) item.visible = vis;
+	}
+
 	function startVinylShowcase()
 	{
 		if (!isLibraryMode) return;
 
+		setScoreCardVisible(false);
 		showcaseSlotIndex = curSelected % PAGE_SIZE;
 		var activeSlot = gridSlots[showcaseSlotIndex];
-		var leftX:Float = 44;
+		var leftX:Float = 68;
 		var rowY:Float = activeSlot.baseY - 6;
+		var sideIdx:Int = (showcaseSlotIndex + 1) % PAGE_SIZE;
 
 		for (i in 0...PAGE_SIZE)
 		{
 			var slot = gridSlots[i];
 			if (!slot.card.visible) continue;
 
-			if (i != showcaseSlotIndex)
-			{
-				FlxTween.tween(slot.card, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
-				FlxTween.tween(slot.shadow, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
-				FlxTween.tween(slot.coverBg, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
-				FlxTween.tween(slot.coverImg, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
-				FlxTween.tween(slot.fallbackIcon, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
-				FlxTween.tween(slot.title, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
-			}
-			else
+			if (i == showcaseSlotIndex)
 			{
 				FlxTween.tween(slot.card, {x: leftX}, 0.3, {ease: FlxEase.backOut});
 				FlxTween.tween(slot.shadow, {x: leftX + 8}, 0.3, {ease: FlxEase.backOut});
@@ -685,11 +690,30 @@ class FreeplayState extends MusicBeatState
 				FlxTween.tween(slot.fallbackIcon, {x: leftX + 64}, 0.3, {ease: FlxEase.backOut});
 				FlxTween.tween(slot.title, {x: leftX + 10}, 0.3, {ease: FlxEase.backOut});
 			}
+			else if (i == sideIdx)
+			{
+				var sideX:Float = 950;
+				FlxTween.tween(slot.card, {x: sideX, alpha: 0.55}, 0.3, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.shadow, {x: sideX + 8, alpha: 0.55}, 0.3, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.coverBg, {x: sideX + 54, alpha: 0.55}, 0.3, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.coverImg, {x: sideX + 54, alpha: 0.55}, 0.3, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.fallbackIcon, {x: sideX + 64, alpha: 0.55}, 0.3, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.title, {x: sideX + 10, alpha: 0.55}, 0.3, {ease: FlxEase.quadOut});
+			}
+			else
+			{
+				FlxTween.tween(slot.card, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.shadow, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.coverBg, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.coverImg, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.fallbackIcon, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
+				FlxTween.tween(slot.title, {alpha: 0}, 0.25, {ease: FlxEase.quadOut});
+			}
 		}
 
 		vinylDisc.visible = true;
 		vinylDisc.alpha = 1;
-		vinylDisc.setPosition(leftX + 80, rowY + 28);
+		vinylDisc.setPosition(leftX + 70, rowY + 8);
 		FlxTween.cancelTweensOf(vinylDisc);
 		FlxTween.tween(vinylDisc, {x: leftX + 148}, 0.38, {ease: FlxEase.backOut});
 	}
@@ -709,6 +733,7 @@ class FreeplayState extends MusicBeatState
 
 	function stopVinylShowcase()
 	{
+		setScoreCardVisible(true);
 		if (vinylDisc != null)
 		{
 			FlxTween.cancelTweensOf(vinylDisc);
