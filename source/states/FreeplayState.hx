@@ -221,14 +221,14 @@ class FreeplayState extends MusicBeatState
 		titleTxt.scrollFactor.set(0, 0);
 		add(titleTxt);
 
-		modeLabel = new FlxText(392, 36, 360, "", 18);
+		modeLabel = new FlxText(392, 26, 360, "", 18);
 		modeLabel.setFormat(Paths.font("vcr.ttf"), 18, COL_CYAN, LEFT, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 		modeLabel.borderSize = 2;
 		modeLabel.scrollFactor.set(0, 0);
 		add(modeLabel);
 
-		pageText = new FlxText(760, 36, 130, "", 18);
-		pageText.setFormat(Paths.font("vcr.ttf"), 18, COL_YELLOW, RIGHT, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
+		pageText = new FlxText(392, 52, 200, "", 16);
+		pageText.setFormat(Paths.font("vcr.ttf"), 16, COL_YELLOW, LEFT, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 		pageText.borderSize = 2;
 		pageText.scrollFactor.set(0, 0);
 		add(pageText);
@@ -356,13 +356,13 @@ class FreeplayState extends MusicBeatState
 		}
 
 		// 6. Right-Side Score & Difficulty Card (scoreBG preserved for MusicPlayer)
-		scoreShadow = new FlxSprite(924, 114).makeGraphic(330, 320, COL_CYAN);
+		scoreShadow = new FlxSprite(924, 114).makeGraphic(330, 344, COL_CYAN);
 		scoreShadow.angle = -2.5;
 		scoreShadow.antialiasing = aa;
 		scoreShadow.scrollFactor.set(0, 0);
 		add(scoreShadow);
 
-		scoreBG = new FlxSprite(916, 106).makeGraphic(330, 320, COL_PURPLE);
+		scoreBG = new FlxSprite(916, 106).makeGraphic(330, 344, COL_PURPLE);
 		scoreBG.angle = -2.5;
 		scoreBG.antialiasing = aa;
 		scoreBG.scrollFactor.set(0, 0);
@@ -410,7 +410,7 @@ class FreeplayState extends MusicBeatState
 		diffRightArrow.scrollFactor.set(0, 0);
 		add(diffRightArrow);
 
-		diffHintText = new FlxText(930, 342, 302, "[Q / E] DIFFICULTY", 15);
+		diffHintText = new FlxText(930, 362, 302, "[Q / E] DIFFICULTY", 14);
 		diffHintText.setFormat(Paths.font("vcr.ttf"), 15, 0xFFE2D4FF, CENTER, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 		diffHintText.borderSize = 2;
 		diffHintText.scrollFactor.set(0, 0);
@@ -418,20 +418,20 @@ class FreeplayState extends MusicBeatState
 		bottomText = diffHintText;
 		bottomString = "[Q / E] DIFFICULTY";
 
-		// Top-Right < BACK Button
-		backBtnShadow = new FlxSprite(FlxG.width - 164, 28).makeGraphic(140, 46, COL_PINK);
+		// Bottom-Right < BACK Button (no overlap with MusicPlayer)
+		backBtnShadow = new FlxSprite(FlxG.width - 164, 626).makeGraphic(140, 46, COL_PINK);
 		backBtnShadow.angle = -2;
 		backBtnShadow.antialiasing = aa;
 		backBtnShadow.scrollFactor.set(0, 0);
 		add(backBtnShadow);
 
-		backBtnBg = new FlxSprite(FlxG.width - 170, 22).makeGraphic(140, 46, COL_PURPLE);
+		backBtnBg = new FlxSprite(FlxG.width - 170, 620).makeGraphic(140, 46, COL_PURPLE);
 		backBtnBg.angle = -2;
 		backBtnBg.antialiasing = aa;
 		backBtnBg.scrollFactor.set(0, 0);
 		add(backBtnBg);
 
-		var backBtnTxt:FlxText = new FlxText(FlxG.width - 170, 31, 140, "< BACK", 22);
+		var backBtnTxt:FlxText = new FlxText(FlxG.width - 170, 629, 140, "< BACK", 22);
 		backBtnTxt.setFormat(Paths.font("vcr.ttf"), 22, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, COL_SHADOW);
 		backBtnTxt.borderSize = 2;
 		backBtnTxt.angle = -2;
@@ -689,9 +689,9 @@ class FreeplayState extends MusicBeatState
 
 		vinylDisc.visible = true;
 		vinylDisc.alpha = 1;
-		vinylDisc.setPosition(leftX + 120, rowY + 28);
+		vinylDisc.setPosition(leftX + 80, rowY + 28);
 		FlxTween.cancelTweensOf(vinylDisc);
-		FlxTween.tween(vinylDisc, {x: leftX + 215}, 0.38, {ease: FlxEase.backOut});
+		FlxTween.tween(vinylDisc, {x: leftX + 148}, 0.38, {ease: FlxEase.backOut});
 	}
 
 	function stopPreviewMusic()
@@ -948,17 +948,32 @@ class FreeplayState extends MusicBeatState
 				FlxG.sound.playMusic(Paths.inst(PlayState.SONG.song), 0.7);
 				if (PlayState.SONG.needsVoices)
 				{
-					var vocSound = Paths.voices(PlayState.SONG.song);
-					vocals = new FlxSound().loadEmbedded(vocSound);
-					FlxG.sound.list.add(vocals);
-					vocals.persist = true;
-					vocals.looped = true;
-					vocals.volume = 0.7;
-					vocals.play();
-					vocals.time = FlxG.sound.music.time;
+					var pVoc = Paths.voices(PlayState.SONG.song, "Player");
+					if (pVoc == null) pVoc = Paths.voices(PlayState.SONG.song);
+					if (pVoc != null) {
+						vocals = new FlxSound().loadEmbedded(pVoc);
+						FlxG.sound.list.add(vocals);
+						vocals.persist = true;
+						vocals.looped = true;
+						vocals.volume = 0.7;
+						vocals.play();
+						vocals.time = FlxG.sound.music.time;
+					}
+					var oVoc = Paths.voices(PlayState.SONG.song, "Opponent");
+					if (oVoc != null) {
+						opponentVocals = new FlxSound().loadEmbedded(oVoc);
+						FlxG.sound.list.add(opponentVocals);
+						opponentVocals.persist = true;
+						opponentVocals.looped = true;
+						opponentVocals.volume = 0.7;
+						opponentVocals.play();
+						opponentVocals.time = FlxG.sound.music.time;
+					}
 				}
-				else
+				else {
 					vocals = null;
+					opponentVocals = null;
+				}
 				instPlaying = curSelected;
 				player.playingMusic = true;
 				player.curTime = 0;
