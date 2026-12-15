@@ -2998,12 +2998,16 @@ class PlayState extends MusicBeatState
 		var lastCombo:Int = combo;
 		combo = 0;
 
-		var dmgMult:Float = 1.0;
 		if (sparkingBar != null) {
+			var dmgMult:Float = 1.0;
 			if (sparkingBar.p1Sparking) dmgMult *= 0.6;
 			if (sparkingBar.p2Sparking) dmgMult *= 1.25;
+			var missDmg:Float = Math.max(1.5, subtract * 60.0) * healthLoss * dmgMult;
+			sparkingBar.playerHP = Math.max(0.0, sparkingBar.playerHP - missDmg);
+			health = (sparkingBar.playerHP / 100.0) * 2.0;
+		} else {
+			health -= subtract * healthLoss;
 		}
-		health -= subtract * healthLoss * dmgMult;
 		songScore -= 10;
 		if(!endingSong) songMisses++;
 		totalPlayed++;
@@ -3071,11 +3075,17 @@ class PlayState extends MusicBeatState
 		if(opponentVocals.length <= 0) vocals.volume = 1;
 		strumPlayAnim(true, Std.int(Math.abs(note.noteData)), Conductor.stepCrochet * 1.25 / 1000 / playbackRate);
 		note.hitByOpponent = true;
-		if (sparkingBar != null && !note.isSustainNote)
+		if (sparkingBar != null)
 		{
-			sparkingBar.addOpponentKi(0.18);
-			if (sparkingBar.p2Sparking && health > 0.2)
-				health -= 0.008;
+			var factor:Float = note.isSustainNote ? 0.2 : 1.0;
+			var oppBoost:Float = sparkingBar.p2Sparking ? 1.45 : 1.0;
+			var p1Shield:Float = sparkingBar.p1Sparking ? 0.6 : 1.0;
+			var dmg:Float = 0.70 * factor * oppBoost * p1Shield * healthLoss;
+			if (sparkingBar.playerHP > 5.0)
+				sparkingBar.playerHP = Math.max(5.0, sparkingBar.playerHP - dmg);
+			sparkingBar.dadHP = Math.min(100.0, sparkingBar.dadHP + 0.85 * factor * oppBoost);
+			health = (sparkingBar.playerHP / 100.0) * 2.0;
+			if (!note.isSustainNote) sparkingBar.addOpponentKi(0.18);
 		}
 		
 		stagesFunc(function(stage:BaseStage) stage.opponentNoteHit(note));
@@ -3160,8 +3170,17 @@ class PlayState extends MusicBeatState
 			}
 			var gainHealth:Bool = true; // prevent health gain, *if* sustains are treated as a singular note
 			if (guitarHeroSustains && note.isSustainNote) gainHealth = false;
-			var sparkMult:Float = (sparkingBar != null && sparkingBar.p1Sparking) ? 1.5 : 1.0;
-			if (gainHealth) health += note.hitHealth * healthGain * sparkMult;
+			if (gainHealth) {
+				if (sparkingBar != null) {
+					var factor:Float = note.isSustainNote ? 0.2 : 1.0;
+					var sparkMult:Float = sparkingBar.p1Sparking ? 1.5 : 1.0;
+					sparkingBar.dadHP = Math.max(0.0, sparkingBar.dadHP - 0.70 * factor * sparkMult * healthGain);
+					sparkingBar.playerHP = Math.min(100.0, sparkingBar.playerHP + 0.95 * factor * sparkMult * healthGain);
+					health = (sparkingBar.playerHP / 100.0) * 2.0;
+				} else {
+					health += note.hitHealth * healthGain;
+				}
+			}
 
 		}
 		else //Notes that count as a miss if you hit them (Hurt notes for example)
