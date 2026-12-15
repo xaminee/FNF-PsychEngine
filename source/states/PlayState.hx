@@ -485,7 +485,8 @@ class PlayState extends MusicBeatState
 		timeTxt.scrollFactor.set();
 		timeTxt.alpha = 0;
 		timeTxt.borderSize = 2;
-		timeTxt.visible = updateTime = showTime;
+		timeTxt.visible = false;
+		updateTime = showTime;
 		if(ClientPrefs.data.downScroll) timeTxt.y = FlxG.height - 44;
 		if(ClientPrefs.data.timeBarType == 'Song Name') timeTxt.text = SONG.song;
 
@@ -493,7 +494,7 @@ class PlayState extends MusicBeatState
 		timeBar.scrollFactor.set();
 		timeBar.screenCenter(X);
 		timeBar.alpha = 0;
-		timeBar.visible = showTime;
+		timeBar.visible = false;
 		uiGroup.add(timeBar);
 		uiGroup.add(timeTxt);
 
@@ -550,15 +551,15 @@ class PlayState extends MusicBeatState
 		iconP2.visible = !ClientPrefs.data.hideHud;
 		iconP2.alpha = ClientPrefs.data.healthBarAlpha;
 
-		sparkingBar = new objects.SparkingHealthBar((FlxG.width - 580) * 0.5, ClientPrefs.data.downScroll ? 54 : FlxG.height - 96, iconP1, iconP2);
+		sparkingBar = new objects.SparkingHealthBar((FlxG.width - 596) * 0.5, ClientPrefs.data.downScroll ? 54 : FlxG.height - 96, iconP1, iconP2);
 		sparkingBar.visible = !ClientPrefs.data.hideHud;
 		sparkingBar.alpha = ClientPrefs.data.healthBarAlpha;
 		uiGroup.add(sparkingBar);
 		uiGroup.add(iconP1);
 		uiGroup.add(iconP2);
 
-		scoreTxt = new FlxText(0, sparkingBar.y + 40, FlxG.width, "", 16);
-		scoreTxt.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		scoreTxt = new FlxText(0, sparkingBar.y + 44, FlxG.width, "", 15);
+		scoreTxt.setFormat(Paths.font("vcr.ttf"), 15, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		scoreTxt.scrollFactor.set();
 		scoreTxt.borderSize = 1.25;
 		scoreTxt.visible = !ClientPrefs.data.hideHud;
@@ -1728,7 +1729,7 @@ class PlayState extends MusicBeatState
 
 		updateIconsScale(elapsed);
 		updateIconsPosition();
-		if (sparkingBar != null) sparkingBar.updateBar(health, combo, elapsed);
+		if (sparkingBar != null) sparkingBar.updateBar(health, combo, elapsed, songPercent);
 
 		if (startedCountdown && !paused)
 		{
