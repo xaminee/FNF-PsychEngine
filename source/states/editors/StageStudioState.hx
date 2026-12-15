@@ -883,6 +883,14 @@ class StageStudioState extends MusicBeatState
 		MusicBeatState.switchState(new MasterEditorMenu());
 	}
 
+	function isOverHUD(spr:FlxSprite):Bool
+	{
+		if (spr == null || !spr.visible) return false;
+		var mx:Float = FlxG.mouse.viewX;
+		var my:Float = FlxG.mouse.viewY;
+		return mx >= spr.x && mx <= spr.x + spr.width && my >= spr.y && my <= spr.y + spr.height;
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
@@ -890,7 +898,7 @@ class StageStudioState extends MusicBeatState
 		// Smooth Button Hover Feel
 		for (b in btnMap)
 		{
-			var hovered = FlxG.mouse.overlaps(b.bg, camHUD);
+			var hovered = isOverHUD(b.bg);
 			var targetScale = hovered ? 1.05 : 1.0;
 			b.bg.scale.x = FlxMath.lerp(b.bg.scale.x, targetScale, elapsed * 14);
 			b.bg.scale.y = FlxMath.lerp(b.bg.scale.y, targetScale, elapsed * 14);
@@ -933,7 +941,7 @@ class StageStudioState extends MusicBeatState
 			{
 				for (i in 0...BROWSER_ROWS)
 				{
-					if (browserRowBgs[i].visible && FlxG.mouse.overlaps(browserRowBgs[i], camHUD))
+					if (browserRowBgs[i].visible && isOverHUD(browserRowBgs[i]))
 					{
 						var imgName = availableImages[browserScroll + i];
 						addProp(imgName.split('/').pop(), imgName, 200, 150, 1.0, false);
@@ -969,7 +977,7 @@ class StageStudioState extends MusicBeatState
 		{
 			for (b in btnMap)
 			{
-				if (FlxG.mouse.overlaps(b.bg, camHUD))
+				if (isOverHUD(b.bg))
 				{
 					b.cb();
 					return;
@@ -978,7 +986,7 @@ class StageStudioState extends MusicBeatState
 
 			for (i in 0...MAX_VISIBLE_LAYERS)
 			{
-				if (layerRowBgs[i].visible && FlxG.mouse.overlaps(layerRowBgs[i], camHUD))
+				if (layerRowBgs[i].visible && isOverHUD(layerRowBgs[i]))
 				{
 					selectedIdx = layerScroll + i;
 					refreshLayerList();
